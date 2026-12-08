@@ -1,0 +1,30 @@
+name: Formula Correction
+description: Report a discrepancy against official AWS EKS, GKE, AKS, or Kubernetes docs.
+title: "[Formula]: "
+labels: ["formula", "accuracy"]
+body:
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Cloud / Orchestrator
+      options:
+        - AWS EKS / VPC CNI
+        - GCP GKE
+        - Azure AKS
+        - Kubernetes Core (KEP-753 / QoS)
+    validations:
+      required: true
+  - type: input
+    id: doc_url
+    attributes:
+      label: Official Documentation URL
+      placeholder: "https://docs.aws.amazon.com/..."
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Expected vs Current Calculation
+      description: Provide exact inputs (vCPU, RAM, ENIs, K8s version) and expected values.
+    validations:
+      required: true

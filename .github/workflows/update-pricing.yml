@@ -1,0 +1,55 @@
+name: Update Cloud Pricing Catalog
+
+on:
+  schedule:
+    - cron: '0 2 * * 0' # Every Sunday 02:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh-catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4057a16d1e53a # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - name: Install pipeline dependencies
+        run: python -m pip install -r data-pipeline/requirements.txt
+
+      - name: Run pipeline tests
+        run: pytest data-pipeline/test_pipeline.py -v
+
+      - name: Refresh pricing catalog
+        env:
+          GCP_BILLING_API_KEY: ${{ secrets.GCP_BILLING_API_KEY }}
+        run: python data-pipeline/fetch_pricing.py
+
+      - name: Open PR if pricing catalog changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet apps/web/public/data/v1/catalog.json; then
+            echo "No pricing changes detected."
+            exit 0
+          fi
+          BRANCH="chore/pricing-refresh-$(date -u +%Y%m%d)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add apps/web/public/data/v1/catalog.json
+          git commit -m "chore(catalog): automated weekly cloud pricing refresh"
+          git push origin "$BRANCH" --force
+          gh pr create \
+            --base main \
+            --head "$BRANCH" \
+            --title "chore(catalog): weekly cloud pricing refresh ($(date -u +%Y-%m-%d))" \
+            --body "Automated weekly pricing refresh validated against Pydantic schema and anomaly guardrails (>30% VM drop / >50% median swing rejected). Review CI checks before merging." \
+            || echo "PR already exists for $BRANCH"

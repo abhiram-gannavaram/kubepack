@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --kp-bg: #f8fafc;
+    --kp-surface: #ffffff;
+    --kp-surface-2: #f1f5f9;
+    --kp-border: #e2e8f0;
+    --kp-text: #0f172a;
+    --kp-muted: #475569;
+    --kp-accent: #0284c7;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --kp-bg: #090d16;
+    --kp-surface: #111827;
+    --kp-surface-2: #1e293b;
+    --kp-border: #273244;
+    --kp-text: #f1f5f9;
+    --kp-muted: #94a3b8;
+    --kp-accent: #38bdf8;
+  }
+
+  html {
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--kp-bg);
+    color: var(--kp-text);
+  }
+
+  code, pre, .font-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

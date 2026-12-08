@@ -1,0 +1,89 @@
+---
+import { calculateAksAllocatable, calculateEksAllocatable, calculateGkeAllocatable } from '@kubepack/engine';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getCatalog } from '../lib/catalog';
+
+const catalog = getCatalog();
+const grouped = {
+  aws: catalog.instances.filter((i) => i.cloud === 'aws'),
+  gcp: catalog.instances.filter((i) => i.cloud === 'gcp'),
+  azure: catalog.instances.filter((i) => i.cloud === 'azure'),
+};
+
+function getAllocSummary(vm: (typeof catalog.instances)[number]) {
+  if (vm.cloud === 'aws') return calculateEksAllocatable(vm, 'standard-eni');
+  if (vm.cloud === 'gcp') return calculateGkeAllocatable(vm, 'cos', 110);
+  return calculateAksAllocatable(vm, 'azure-cni-overlay');
+}
+---
+
+<BaseLayout
+  title="Kubernetes VM Instance Catalog (EKS, GKE, AKS) — KubePack"
+  description="Browse 75+ AWS EC2, GCP Compute Engine, and Azure VM instance types with exact Kubernetes allocatable CPU, memory, ENI max pods, and hourly pricing."
+  canonicalPath="/catalog"
+>
+  <div class="mx-auto max-w-7xl px-4 py-8 space-y-8">
+    <div class="space-y-2">
+      <h1 class="text-2xl font-bold tracking-tight">Cloud VM Kubernetes Allocatable Catalog</h1>
+      <p class="text-sm text-[var(--kp-muted)]">
+        Inspect exact <code class="font-mono">kube-reserved</code>, eviction thresholds, ENI max pods, and reference hourly Linux On-Demand rates across {catalog.instances.length} instances. Updated {catalog.updatedAt.slice(0, 10)}.
+      </p>
+    </div>
+
+    {(['aws', 'gcp', 'azure'] as const).map((cloud) => (
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold uppercase tracking-wide text-[var(--kp-text)]">
+          {cloud === 'aws' ? 'AWS EC2 (Amazon EKS)' : cloud === 'gcp' ? 'Google Cloud (GKE)' : 'Microsoft Azure (AKS)'}
+          <span class="ml-2 text-xs font-normal text-[var(--kp-muted)]">({grouped[cloud].length} instances)</span>
+        </h2>
+
+        <div class="overflow-x-auto rounded-xl border border-[var(--kp-border)] bg-[var(--kp-surface)]">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-[var(--kp-surface-2)] text-[11px] uppercase tracking-wide text-[var(--kp-muted)]">
+              <tr>
+                <th class="px-3 py-2.5">Instance</th>
+                <th class="px-2 py-2.5">Arch</th>
+                <th class="px-2 py-2.5 text-right">vCPU</th>
+                <th class="px-2 py-2.5 text-right">RAM (GiB)</th>
+                <th class="px-2 py-2.5 text-right">Alloc CPU</th>
+                <th class="px-2 py-2.5 text-right">Alloc RAM</th>
+                <th class="px-2 py-2.5 text-right">Max Pods</th>
+                <th class="px-2 py-2.5 text-right">Hourly USD</th>
+                <th class="px-3 py-2.5 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--kp-border)]">
+              {grouped[cloud].map((vm) => {
+                const alloc = getAllocSummary(vm);
+                return (
+                  <tr class="hover:bg-[var(--kp-surface-2)]/50">
+                    <td class="px-3 py-2 font-mono font-semibold">
+                      <a href={`/${vm.cloud}/${vm.slug}`} class="text-sky-600 dark:text-sky-400 hover:underline">
+                        {vm.name}
+                      </a>
+                    </td>
+                    <td class="px-2 py-2 font-mono text-[var(--kp-muted)]">{vm.arch}</td>
+                    <td class="px-2 py-2 text-right font-mono">{vm.vcpus}</td>
+                    <td class="px-2 py-2 text-right font-mono">{(vm.memoryMiB / 1024).toFixed(0)}</td>
+                    <td class="px-2 py-2 text-right font-mono">{alloc.allocatableCpuMillicores}m</td>
+                    <td class="px-2 py-2 text-right font-mono">{alloc.allocatableMemoryMiB} MiB</td>
+                    <td class="px-2 py-2 text-right font-mono font-semibold">{alloc.maxPods}</td>
+                    <td class="px-2 py-2 text-right font-mono">${vm.hourlyOnDemandUsd.toFixed(4)}</td>
+                    <td class="px-3 py-2 text-right">
+                      <a
+                        href={`/?cloud=${vm.cloud}&instance=${vm.slug}`}
+                        class="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline"
+                      >
+                        Simulate &rarr;
+                      </a>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    ))}
+  </div>
+</BaseLayout>

@@ -1,0 +1,29 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Page Not Found — KubePack"
+  description="The requested KubePack route or VM instance page could not be found."
+  canonicalPath="/404"
+  noindex={true}
+>
+  <section class="mx-auto max-w-xl px-4 py-16 text-center space-y-4">
+    <p class="font-mono text-sm font-semibold text-sky-600 dark:text-sky-400">404 &bull; NOT FOUND</p>
+    <h1 class="text-2xl font-bold tracking-tight">Route or VM Instance Not Found</h1>
+    <p class="text-sm text-[var(--kp-muted)]">
+      That URL does not match a known KubePack workbench view or cloud instance reference page.
+    </p>
+    <div class="flex flex-wrap items-center justify-center gap-3 pt-2 text-xs font-semibold">
+      <a href="/" class="rounded-lg bg-sky-600 px-4 py-2.5 text-white hover:bg-sky-700">
+        Open Workbench
+      </a>
+      <a href="/catalog" class="rounded-lg border border-[var(--kp-border)] px-4 py-2.5 hover:bg-[var(--kp-surface-2)]">
+        Browse VM Catalog
+      </a>
+      <a href="/formulas" class="rounded-lg border border-[var(--kp-border)] px-4 py-2.5 hover:bg-[var(--kp-surface-2)]">
+        View Formulas
+      </a>
+    </div>
+  </section>
+</BaseLayout>

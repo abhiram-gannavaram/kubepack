@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@a7487c7e89a18df2990e4cd22a93464b5f2f0da3 # v4.1.0
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Dependency vulnerability audit (pnpm + OSV-Scanner)
+        run: |
+          pnpm audit --audit-level=high
+          tmpdir=$(mktemp -d)
+          curl -fsSL -o "$tmpdir/osv-scanner_linux_amd64" "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64"
+          curl -fsSL -o "$tmpdir/osv-scanner_SHA256SUMS" "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_SHA256SUMS"
+          (cd "$tmpdir" && grep "osv-scanner_linux_amd64$" osv-scanner_SHA256SUMS | sha256sum -c -)
+          chmod +x "$tmpdir/osv-scanner_linux_amd64"
+          "$tmpdir/osv-scanner_linux_amd64" scan source -L pnpm-lock.yaml -L data-pipeline/requirements.txt
+
+      - name: Secret scan (Gitleaks)
+        run: |
+          tmpdir=$(mktemp -d)
+          curl -fsSL -o "$tmpdir/gitleaks_8.30.1_linux_x64.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
+          curl -fsSL -o "$tmpdir/gitleaks_8.30.1_checksums.txt" "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt"
+          (cd "$tmpdir" && grep "gitleaks_8.30.1_linux_x64.tar.gz$" gitleaks_8.30.1_checksums.txt | sha256sum -c -)
+          tar -xzf "$tmpdir/gitleaks_8.30.1_linux_x64.tar.gz" -C "$tmpdir" gitleaks
+          "$tmpdir/gitleaks" detect --source . --redact --verbose
+
+      - name: Build engine & typecheck
+        run: pnpm --filter @kubepack/engine build && pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Run engine unit & property tests (>=90% coverage)
+        run: pnpm test
+
+      - name: Build static web app
+        run: pnpm build
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @kubepack/web exec playwright install chromium --with-deps
+
+      - name: Run Playwright E2E & Zero-Upload Privacy Tests
+        run: pnpm test:e2e
+
+      - name: Test Python pricing pipeline
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4057a16d1e53a # v5.6.0
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install -r data-pipeline/requirements.txt
+          pytest data-pipeline/test_pipeline.py -v

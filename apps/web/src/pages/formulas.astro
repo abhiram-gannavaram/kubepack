@@ -1,0 +1,65 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Kubernetes Allocatable, Native Sidecar & ENI Formulas — KubePack"
+  description="Official documented formulas used by KubePack for AWS EKS, GCP GKE, Azure AKS kube-reserved CPU/memory, KEP-753 native sidecars, and VPC CNI ENI IP limits."
+  canonicalPath="/formulas"
+>
+  <article class="mx-auto max-w-4xl px-4 py-8 space-y-6 text-sm leading-relaxed">
+    <header class="space-y-2">
+      <h1 class="text-2xl font-bold tracking-tight">Verified Allocatable &amp; Networking Formulas</h1>
+      <p class="text-[var(--kp-muted)]">
+        Last verified against official cloud documentation: <strong class="text-[var(--kp-text)]">2026-12-08</strong>. All calculations are deterministic planning approximations implemented in <code class="font-mono">packages/engine</code> — never exact production guarantees.
+      </p>
+    </header>
+
+    <section class="rounded-xl border border-[var(--kp-border)] bg-[var(--kp-surface)] p-5 space-y-3">
+      <h2 class="text-base font-bold">1. AWS EKS (Amazon Linux 2023 / nodeadm &amp; VPC CNI)</h2>
+      <p class="text-xs text-[var(--kp-muted)]">
+        Sources: <a href="https://github.com/awslabs/amazon-eks-ami" target="_blank" rel="noopener noreferrer" class="underline text-sky-600 dark:text-sky-400">awslabs/amazon-eks-ami</a> &bull;
+        <a href="https://docs.aws.amazon.com/eks/latest/userguide/cni-increase-ip-addresses.html" target="_blank" rel="noopener noreferrer" class="underline text-sky-600 dark:text-sky-400">AWS VPC CNI Prefix Delegation Docs</a>
+      </p>
+      <ul class="list-disc pl-5 space-y-1.5 text-xs text-[var(--kp-muted)]">
+        <li><strong class="text-[var(--kp-text)]">kube-reserved CPU:</strong> 6% of 1st vCPU + 1% of 2nd vCPU + 0.5% of vCPUs 3&ndash;4 + 0.25% of remaining vCPUs (2 vCPU = 70m, 4 vCPU = 80m, 8 vCPU = 90m).</li>
+        <li><strong class="text-[var(--kp-text)]">kube-reserved Memory:</strong> <code class="font-mono">255 MiB + (11 MiB &times; maxPods)</code> + <code class="font-mono">100 MiB</code> <code class="font-mono">eviction-hard</code>.</li>
+        <li><strong class="text-[var(--kp-text)]">VPC CNI Standard IPv4:</strong> <code class="font-mono">maxPods = (effectiveENIs &times; (ipsPerENI - 1)) + 2</code>. Note: <code class="font-mono">hostNetwork</code> pods consume kubelet pod slots out of <code class="font-mono">maxPods</code>, while non-hostNetwork pods also consume secondary VPC IP slots (<code class="font-mono">effectiveENIs &times; (ipsPerENI - 1)</code>).</li>
+        <li><strong class="text-[var(--kp-text)]">Prefix Delegation (/28 on Nitro):</strong> Assigns 16 IPv4 addresses per secondary slot, capped at kubelet ceilings (110 for &lt;30 vCPU, 250 for &ge;30 vCPU). Raises <code class="font-mono">kube-reserved</code> RAM via <code class="font-mono">11 MiB &times; maxPods</code> and requires contiguous <code class="font-mono">/28</code> subnet blocks.</li>
+      </ul>
+    </section>
+
+    <section class="rounded-xl border border-[var(--kp-border)] bg-[var(--kp-surface)] p-5 space-y-3">
+      <h2 class="text-base font-bold">2. Google Kubernetes Engine (GKE Standard, 1.36+ / COS &amp; Ubuntu)</h2>
+      <p class="text-xs text-[var(--kp-muted)]">
+        Source: <a href="https://cloud.google.com/kubernetes-engine/docs/concepts/plan-node-sizes" target="_blank" rel="noopener noreferrer" class="underline text-sky-600 dark:text-sky-400">About GKE Node Sizing</a>
+      </p>
+      <ul class="list-disc pl-5 space-y-1.5 text-xs text-[var(--kp-muted)]">
+        <li><strong class="text-[var(--kp-text)]">kube-reserved CPU:</strong> Progressive curve capped at <code class="font-mono">1000m</code> for non-fractional machines (flat <code class="font-mono">1060m</code> for shared-core E2 instances).</li>
+        <li><strong class="text-[var(--kp-text)]">kube-reserved Memory:</strong> <code class="font-mono">min(EarlierTieredReservation, 15 MiB &times; maxPods + BaseOverhead)</code> where <code class="font-mono">BaseOverhead</code> is 500 MiB (COS) or 700 MiB (Ubuntu), plus 100 MiB eviction threshold.</li>
+      </ul>
+    </section>
+
+    <section class="rounded-xl border border-[var(--kp-border)] bg-[var(--kp-surface)] p-5 space-y-3">
+      <h2 class="text-base font-bold">3. Microsoft Azure AKS (v1.29+)</h2>
+      <p class="text-xs text-[var(--kp-muted)]">
+        Source: <a href="https://learn.microsoft.com/en-us/azure/aks/concepts-clusters-workloads#node-resource-reservations" target="_blank" rel="noopener noreferrer" class="underline text-sky-600 dark:text-sky-400">Node Resource Reservations in AKS</a>
+      </p>
+      <ul class="list-disc pl-5 space-y-1.5 text-xs text-[var(--kp-muted)]">
+        <li><strong class="text-[var(--kp-text)]">kube-reserved CPU:</strong> Piecewise curve (1 core: 60m, 2: 100m, 4: 140m, 8: 180m, 16: 260m, 32: 420m, 64: 740m).</li>
+        <li><strong class="text-[var(--kp-text)]">kube-reserved Memory:</strong> <code class="font-mono">min(20 MB &times; maxPods + 50 MB, 25% of total memory)</code> + 100 MiB <code class="font-mono">memory.available</code> eviction threshold.</li>
+      </ul>
+    </section>
+
+    <section class="rounded-xl border border-[var(--kp-border)] bg-[var(--kp-surface)] p-5 space-y-3">
+      <h2 class="text-base font-bold">4. Kubernetes Pod Effective Requests (KEP-753 Native Sidecars &amp; Pod Overhead)</h2>
+      <p class="text-xs text-[var(--kp-muted)]">
+        Source: <a href="https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/#resource-sharing-within-a-pod" target="_blank" rel="noopener noreferrer" class="underline text-sky-600 dark:text-sky-400">Kubernetes Sidecar Containers (KEP-753)</a>
+      </p>
+      <p class="text-xs text-[var(--kp-muted)]">
+        <code class="font-mono">Effective Pod Request = max(max_i(Init_i + sum(Sidecars &le; i)), sum(Regular + All Sidecars)) + Pod Overhead</code>.
+        Unsatisfied scheduling features (<code class="font-mono">affinity</code>, <code class="font-mono">topologySpreadConstraints</code>, <code class="font-mono">tolerations</code>, GPUs, PVCs) are explicitly surfaced as warnings rather than silently packed.
+      </p>
+    </section>
+  </article>
+</BaseLayout>

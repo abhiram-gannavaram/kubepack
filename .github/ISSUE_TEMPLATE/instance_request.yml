@@ -1,0 +1,21 @@
+name: Add Cloud VM or DaemonSet Preset
+description: Request or contribute a new EC2, GCE, Azure VM, or DaemonSet preset.
+title: "[Catalog]: "
+labels: ["good first issue", "catalog"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Addition Type
+      options:
+        - Cloud VM Instance
+        - DaemonSet Preset
+    validations:
+      required: true
+  - type: textarea
+    id: specs
+    attributes:
+      label: Official Specs & Reference URL
+      description: Provide official vCPU, RAM (MiB), arch, ENI/IP limits (for AWS), and reference hourly USD rate link.
+    validations:
+      required: true

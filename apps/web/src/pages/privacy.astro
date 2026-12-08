@@ -1,0 +1,46 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Privacy & Zero-Upload Architecture — KubePack"
+  description="KubePack parses Kubernetes YAML and runs all simulations locally in your browser. Zero uploads, zero databases, zero tracking cookies."
+  canonicalPath="/privacy"
+>
+  <article class="mx-auto max-w-3xl px-4 py-8 space-y-6 text-sm leading-relaxed">
+    <header class="space-y-2">
+      <h1 class="text-2xl font-bold tracking-tight">Privacy &amp; Zero-Upload Architecture</h1>
+      <p class="text-[var(--kp-muted)]">
+        KubePack is an Apache-2.0 open-source static web utility under <a href="https://abhiram.top" class="underline">abhiram.top</a>. There is no backend application server, no database, no login, no advertising, and no third-party tracking script.
+      </p>
+    </header>
+
+    <section class="rounded-xl border border-[var(--kp-border)] bg-[var(--kp-surface)] p-5 space-y-3 text-xs leading-relaxed">
+      <h2 class="text-base font-bold">Verified Application Guarantees</h2>
+      <ul class="list-disc pl-5 space-y-2 text-[var(--kp-muted)]">
+        <li>
+          <strong class="text-[var(--kp-text)]">100% Client-Side Simulation:</strong> All YAML parsing, bin-packing, ENI calculations, and Terraform/Karpenter code generation execute locally inside your browser tab (via a local Web Worker). Automated Playwright E2E tests verify zero outbound HTTP requests occur during simulation.
+        </li>
+        <li>
+          <strong class="text-[var(--kp-text)]">Browser Security Boundary:</strong> Static HTTP headers enforce <code class="font-mono">Content-Security-Policy: connect-src 'self'; form-action 'none';</code> so the browser blocks outbound data transmission.
+        </li>
+        <li>
+          <strong class="text-[var(--kp-text)]">Automatic Secret Stripping:</strong> <code class="font-mono">Secret</code> and <code class="font-mono">ConfigMap</code> objects, <code class="font-mono">env</code>, <code class="font-mono">envFrom</code>, <code class="font-mono">command</code>, <code class="font-mono">args</code>, <code class="font-mono">annotations</code>, and <code class="font-mono">image</code> strings are discarded in memory during YAML import and never placed into state or shared URLs.
+        </li>
+        <li>
+          <strong class="text-[var(--kp-text)]">Shared URL Warning:</strong> Optional share links encode sanitized workload names and numeric sizes inside the URL <code class="font-mono">#state=</code> fragment (which browsers do not send in HTTP requests). However, <strong>anyone possessing a shared URL can decode its workload names and resource numbers</strong>.
+        </li>
+        <li>
+          <strong class="text-[var(--kp-text)]">Zero Application Cookies:</strong> KubePack sets zero tracking or advertising cookies. Only an optional <code class="font-mono">localStorage</code> entry (<code class="font-mono">kubepack-theme</code>) stores your dark/light theme preference locally.
+        </li>
+      </ul>
+    </section>
+
+    <section class="rounded-xl border border-[var(--kp-border)] bg-[var(--kp-surface)] p-5 space-y-2 text-xs leading-relaxed text-[var(--kp-muted)]">
+      <h2 class="text-base font-bold text-[var(--kp-text)]">Scope Limits Outside Application Control</h2>
+      <p>
+        Standard static CDN infrastructure (Cloudflare Pages) automatically processes standard HTTP connection metadata (such as your IP address, user agent, and requested static asset paths like <code class="font-mono">/</code> or <code class="font-mono">/aws/m7g-xlarge</code>) in accordance with Cloudflare&rsquo;s edge network operation, and your own browser stores visited URLs in local browser history unless using private browsing. KubePack itself neither accesses nor stores server-side access logs or user-entered YAML data.
+      </p>
+    </section>
+  </article>
+</BaseLayout>

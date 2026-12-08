@@ -1,0 +1,222 @@
+---
+import {
+  HOURS_PER_MONTH,
+  calculateAksAllocatable,
+  calculateEksAllocatable,
+  calculateGkeAllocatable,
+  type VmInstance,
+} from '@kubepack/engine';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCatalog } from '../../lib/catalog';
+
+export function getStaticPaths() {
+  const catalog = getCatalog();
+  return catalog.instances.map((vm) => ({
+    params: { cloud: vm.cloud, instance: vm.slug },
+    props: { vm },
+  }));
+}
+
+interface Props {
+  vm: VmInstance;
+}
+
+const { vm } = Astro.props;
+
+const monthlyOnDemand = (vm.hourlyOnDemandUsd * HOURS_PER_MONTH).toFixed(2);
+const monthlySpot = (
+  vm.hourlyOnDemandUsd *
+  (1 - vm.spotDiscountPct / 100) *
+  HOURS_PER_MONTH
+).toFixed(2);
+
+const awsStd = vm.cloud === 'aws' ? calculateEksAllocatable(vm, 'standard-eni') : null;
+const awsPd = vm.cloud === 'aws' ? calculateEksAllocatable(vm, 'prefix-delegation') : null;
+const gkeCos = vm.cloud === 'gcp' ? calculateGkeAllocatable(vm, 'cos', 110) : null;
+const gkeUbuntu = vm.cloud === 'gcp' ? calculateGkeAllocatable(vm, 'ubuntu', 110) : null;
+const aksOverlay = vm.cloud === 'azure' ? calculateAksAllocatable(vm, 'azure-cni-overlay') : null;
+const aksNodeSubnet =
+  vm.cloud === 'azure' ? calculateAksAllocatable(vm, 'azure-cni-node-subnet') : null;
+
+const primaryAlloc = awsStd ?? gkeCos ?? aksOverlay!;
+const orchestratorLabel =
+  vm.cloud === 'aws' ? 'Amazon EKS' : vm.cloud === 'gcp' ? 'Google GKE' : 'Azure AKS';
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: `${vm.name} ${orchestratorLabel} Allocatable CPU, Memory, Max Pods & Pricing`,
+  description: `Exact Kubernetes allocatable capacity and pod limits for ${vm.cloud.toUpperCase()} ${vm.name} (${vm.vcpus} vCPU, ${(vm.memoryMiB / 1024).toFixed(0)} GiB RAM).`,
+  url: `https://kubepack.abhiram.top/${vm.cloud}/${vm.slug}`,
+};
+---
+
+<BaseLayout
+  title={`${vm.name} ${orchestratorLabel} Max Pods, Allocatable CPU/RAM & Cost — KubePack`}
+  description={`Exact Kubernetes node sizing for ${vm.cloud.toUpperCase()} ${vm.name}: ${primaryAlloc.allocatableCpuMillicores}m allocatable CPU, ${primaryAlloc.allocatableMemoryMiB} MiB allocatable RAM, ${primaryAlloc.maxPods} max pods, and $${monthlyOnDemand}/mo On-Demand.`}
+  canonicalPath={`/${vm.cloud}/${vm.slug}`}
+  jsonLd={jsonLd}
+>
+  <div class="mx-auto max-w-4xl px-4 py-8 space-y-6">
+    <nav aria-label="Breadcrumb" class="text-xs text-[var(--kp-muted)]">
+      <a href="/" class="hover:underline">Workbench</a> /
+      <a href="/catalog" class="hover:underline">VM Catalog</a> /
+      <span class="font-mono text-[var(--kp-text)]">{vm.cloud}/{vm.name}</span>
+    </nav>
+
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-[var(--kp-border)] bg-[var(--kp-surface)] p-5">
+      <div>
+        <span class="inline-block rounded bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold uppercase text-sky-700 dark:text-sky-300">
+          {orchestratorLabel} &bull; {vm.arch} &bull; {vm.category}
+        </span>
+        <h1 class="mt-2 font-mono text-2xl font-bold text-[var(--kp-text)]">{vm.name}</h1>
+        <p class="text-sm text-[var(--kp-muted)] mt-1">
+          {vm.vcpus} vCPUs &bull; {(vm.memoryMiB / 1024).toFixed(0)} GiB ({vm.memoryMiB} MiB) RAM &bull;{' '}
+          {vm.currency ?? 'USD'} ${vm.hourlyOnDemandUsd.toFixed(4)}/hr (${monthlyOnDemand}/mo On-Demand, ~${monthlySpot}/mo Spot est.)
+        </p>
+        <p class="text-[11px] text-[var(--kp-muted)] mt-1">
+          Pricing status: <strong class="uppercase text-[var(--kp-text)]">{vm.priceStatus ?? 'estimated'}</strong> &bull;
+          Source: {vm.priceSource ?? 'Reference Catalog'} &bull;
+          Updated: {(vm.priceUpdatedAt ?? '2026-12-08').slice(0, 10)}
+        </p>
+      </div>
+      <a
+        href={`/?cloud=${vm.cloud}&instance=${vm.slug}`}
+        class="inline-flex items-center justify-center rounded-lg bg-sky-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-sky-700 shrink-0"
+      >
+        Simulate on {vm.name} &rarr;
+      </a>
+    </div>
+
+    {awsStd && awsPd && (
+      <section class="rounded-xl border border-[var(--kp-border)] bg-[var(--kp-surface)] p-5 space-y-4">
+        <h2 class="text-base font-bold">AWS EKS Allocatable &amp; VPC CNI Comparison</h2>
+        <p class="text-xs text-[var(--kp-muted)]">
+          Hardware network limits: <strong>{vm.maxENIs} Max ENIs</strong>,{' '}
+          <strong>{vm.ipsPerENI} IPv4 addresses per ENI</strong> ({vm.nitro ? 'Nitro supported' : 'Non-Nitro'}).
+        </p>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-[var(--kp-surface-2)] text-[11px] uppercase text-[var(--kp-muted)]">
+              <tr>
+                <th class="px-3 py-2">Metric</th>
+                <th class="px-3 py-2 text-right">Standard ENI IPv4</th>
+                <th class="px-3 py-2 text-right">Prefix Delegation (/28)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--kp-border)] font-mono">
+              <tr>
+                <td class="px-3 py-2 font-sans font-medium">Max Pods per Node</td>
+                <td class="px-3 py-2 text-right font-bold">{awsStd.maxPods}</td>
+                <td class="px-3 py-2 text-right font-bold text-sky-600 dark:text-sky-400">{awsPd.maxPods}</td>
+              </tr>
+              <tr>
+                <td class="px-3 py-2 font-sans">kube-reserved CPU</td>
+                <td class="px-3 py-2 text-right">{awsStd.kubeReservedCpuMillicores}m</td>
+                <td class="px-3 py-2 text-right">{awsPd.kubeReservedCpuMillicores}m</td>
+              </tr>
+              <tr>
+                <td class="px-3 py-2 font-sans">kube-reserved Memory (255 + 11&times;maxPods)</td>
+                <td class="px-3 py-2 text-right">{awsStd.kubeReservedMemoryMiB} MiB</td>
+                <td class="px-3 py-2 text-right">
+                  {awsPd.kubeReservedMemoryMiB} MiB (+{awsPd.prefixDelegationMemTaxMiB ?? 0} MiB)
+                </td>
+              </tr>
+              <tr>
+                <td class="px-3 py-2 font-sans">Eviction Hard Threshold</td>
+                <td class="px-3 py-2 text-right">100 MiB</td>
+                <td class="px-3 py-2 text-right">100 MiB</td>
+              </tr>
+              <tr class="bg-sky-500/5 font-semibold">
+                <td class="px-3 py-2 font-sans">Net Allocatable CPU / Memory</td>
+                <td class="px-3 py-2 text-right">
+                  {awsStd.allocatableCpuMillicores}m / {awsStd.allocatableMemoryMiB} MiB
+                </td>
+                <td class="px-3 py-2 text-right">
+                  {awsPd.allocatableCpuMillicores}m / {awsPd.allocatableMemoryMiB} MiB
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )}
+
+    {gkeCos && gkeUbuntu && (
+      <section class="rounded-xl border border-[var(--kp-border)] bg-[var(--kp-surface)] p-5 space-y-4">
+        <h2 class="text-base font-bold">GCP GKE Standard Allocatable Breakdown (110 Max Pods/Node)</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-[var(--kp-surface-2)] text-[11px] uppercase text-[var(--kp-muted)]">
+              <tr>
+                <th class="px-3 py-2">Metric</th>
+                <th class="px-3 py-2 text-right">Container-Optimized OS (COS)</th>
+                <th class="px-3 py-2 text-right">Ubuntu</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--kp-border)] font-mono">
+              <tr>
+                <td class="px-3 py-2 font-sans">kube-reserved CPU</td>
+                <td class="px-3 py-2 text-right">{gkeCos.kubeReservedCpuMillicores}m</td>
+                <td class="px-3 py-2 text-right">{gkeUbuntu.kubeReservedCpuMillicores}m</td>
+              </tr>
+              <tr>
+                <td class="px-3 py-2 font-sans">kube-reserved Memory</td>
+                <td class="px-3 py-2 text-right">{gkeCos.kubeReservedMemoryMiB} MiB</td>
+                <td class="px-3 py-2 text-right">{gkeUbuntu.kubeReservedMemoryMiB} MiB</td>
+              </tr>
+              <tr class="bg-sky-500/5 font-semibold">
+                <td class="px-3 py-2 font-sans">Net Allocatable CPU / Memory</td>
+                <td class="px-3 py-2 text-right">
+                  {gkeCos.allocatableCpuMillicores}m / {gkeCos.allocatableMemoryMiB} MiB
+                </td>
+                <td class="px-3 py-2 text-right">
+                  {gkeUbuntu.allocatableCpuMillicores}m / {gkeUbuntu.allocatableMemoryMiB} MiB
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )}
+
+    {aksOverlay && aksNodeSubnet && (
+      <section class="rounded-xl border border-[var(--kp-border)] bg-[var(--kp-surface)] p-5 space-y-4">
+        <h2 class="text-base font-bold">Azure AKS v1.29+ Allocatable Breakdown</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-[var(--kp-surface-2)] text-[11px] uppercase text-[var(--kp-muted)]">
+              <tr>
+                <th class="px-3 py-2">Metric</th>
+                <th class="px-3 py-2 text-right">Azure CNI Overlay (250 pods)</th>
+                <th class="px-3 py-2 text-right">Azure CNI Node Subnet (30 pods)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--kp-border)] font-mono">
+              <tr>
+                <td class="px-3 py-2 font-sans">kube-reserved CPU</td>
+                <td class="px-3 py-2 text-right">{aksOverlay.kubeReservedCpuMillicores}m</td>
+                <td class="px-3 py-2 text-right">{aksNodeSubnet.kubeReservedCpuMillicores}m</td>
+              </tr>
+              <tr>
+                <td class="px-3 py-2 font-sans">kube-reserved Memory</td>
+                <td class="px-3 py-2 text-right">{aksOverlay.kubeReservedMemoryMiB} MiB</td>
+                <td class="px-3 py-2 text-right">{aksNodeSubnet.kubeReservedMemoryMiB} MiB</td>
+              </tr>
+              <tr class="bg-sky-500/5 font-semibold">
+                <td class="px-3 py-2 font-sans">Net Allocatable CPU / Memory</td>
+                <td class="px-3 py-2 text-right">
+                  {aksOverlay.allocatableCpuMillicores}m / {aksOverlay.allocatableMemoryMiB} MiB
+                </td>
+                <td class="px-3 py-2 text-right">
+                  {aksNodeSubnet.allocatableCpuMillicores}m / {aksNodeSubnet.allocatableMemoryMiB} MiB
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )}
+  </div>
+</BaseLayout>

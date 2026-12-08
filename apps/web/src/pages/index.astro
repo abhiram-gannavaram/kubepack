@@ -1,0 +1,33 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { Workbench } from '../components/Workbench';
+import { getCatalog } from '../lib/catalog';
+
+const catalog = getCatalog();
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'KubePack',
+  applicationCategory: 'DeveloperApplication',
+  operatingSystem: 'Web Browser',
+  url: 'https://kubepack.abhiram.top',
+  license: 'https://www.apache.org/licenses/LICENSE-2.0',
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'USD',
+  },
+  description:
+    '100% client-side, open-source Kubernetes bin-packing, AWS EKS ENI/IP pod limit, QoS risk, and hidden cloud cost simulator.',
+};
+---
+
+<BaseLayout
+  title="KubePack — Kubernetes Bin-Packing, ENI Max Pods & Cloud Cost Simulator"
+  description="Simulate Kubernetes pod-to-node bin-packing, AWS EKS ENI/Prefix Delegation limits, GKE/AKS kube-reserved overhead, and hidden NAT/Cross-AZ costs 100% offline in your browser."
+  canonicalPath="/"
+  jsonLd={jsonLd}
+>
+  <Workbench client:load catalog={catalog} />
+</BaseLayout>

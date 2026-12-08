@@ -1,0 +1,24 @@
+name: Bug Report
+description: Report an engine bug, UI issue, or crash in KubePack.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the issue clearly. Do not paste private Secrets or internal credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Sanitized Reproduction Input / Steps
+      description: Paste a minimal sanitized Kubernetes YAML or preset/configuration steps.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser & OS
+      placeholder: "e.g., Chrome 148 on macOS"
