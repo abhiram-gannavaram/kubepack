@@ -14,6 +14,74 @@ function sha256Source(content) {
   return `'sha256-${digest}'`;
 }
 
+function extractTagBlocks(html, tagName, fileLabel) {
+  const blocks = [];
+  const lower = html.toLowerCase();
+  const openPrefix = `<${tagName}`;
+  const closePrefix = `</${tagName}`;
+  let cursor = 0;
+
+  while (cursor < lower.length) {
+    const openStart = lower.indexOf(openPrefix, cursor);
+    if (openStart === -1) break;
+
+    const afterNameChar = lower[openStart + openPrefix.length] ?? '';
+    if (afterNameChar !== '>' && !/\s/.test(afterNameChar)) {
+      cursor = openStart + openPrefix.length;
+      continue;
+    }
+
+    const openEnd = lower.indexOf('>', openStart + openPrefix.length);
+    if (openEnd === -1) {
+      throw new Error(`Unclosed <${tagName}> opening tag in ${fileLabel}`);
+    }
+
+    const attrs = html.slice(openStart + openPrefix.length, openEnd);
+    const bodyStart = openEnd + 1;
+
+    let searchFrom = bodyStart;
+    let closeStart = -1;
+    let closeEnd = -1;
+    while (searchFrom < lower.length) {
+      const candidate = lower.indexOf(closePrefix, searchFrom);
+      if (candidate === -1) break;
+
+      const afterCloseChar = lower[candidate + closePrefix.length] ?? '';
+      if (afterCloseChar !== '>' && !/\s/.test(afterCloseChar)) {
+        searchFrom = candidate + closePrefix.length;
+        continue;
+      }
+
+      const candidateEnd = lower.indexOf('>', candidate + closePrefix.length);
+      if (candidateEnd === -1) {
+        throw new Error(`Unclosed </${tagName}> closing tag in ${fileLabel}`);
+      }
+
+      const trailing = lower.slice(candidate + closePrefix.length, candidateEnd);
+      if (trailing.trim().length > 0) {
+        searchFrom = candidate + closePrefix.length;
+        continue;
+      }
+
+      closeStart = candidate;
+      closeEnd = candidateEnd;
+      break;
+    }
+
+    if (closeStart === -1) {
+      throw new Error(`Unclosed <${tagName}> tag in ${fileLabel}`);
+    }
+
+    blocks.push({
+      attrs,
+      body: html.slice(bodyStart, closeStart),
+    });
+    cursor = closeEnd + 1;
+  }
+
+  return blocks;
+}
+
 export function collectInlineHashesFromHtml(html, fileLabel = 'html') {
   const eventMatch = /\son[a-z]+\s*=/i.exec(html);
   if (eventMatch) {
@@ -27,9 +95,7 @@ export function collectInlineHashesFromHtml(html, fileLabel = 'html') {
   const scriptHashes = new Set();
   const styleHashes = new Set();
 
-  for (const match of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)) {
-    const attrs = match[1] ?? '';
-    const body = match[2] ?? '';
+  for (const { attrs, body } of extractTagBlocks(html, 'script', fileLabel)) {
     if (/\bsrc\s*=/i.test(attrs) || body.trim().length === 0) continue;
     const typeMatch = /\btype\s*=\s*['"]?([^'"\s>]+)['"]?/i.exec(attrs);
     const scriptType = typeMatch?.[1]?.toLowerCase() ?? 'text/javascript';
@@ -37,8 +103,7 @@ export function collectInlineHashesFromHtml(html, fileLabel = 'html') {
     scriptHashes.add(sha256Source(body));
   }
 
-  for (const match of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
-    const body = match[1] ?? '';
+  for (const { body } of extractTagBlocks(html, 'style', fileLabel)) {
     if (body.trim().length === 0) continue;
     styleHashes.add(sha256Source(body));
   }
