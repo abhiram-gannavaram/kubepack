@@ -39,7 +39,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     <section class="rounded-xl border border-[var(--kp-border)] bg-[var(--kp-surface)] p-5 space-y-2 text-xs leading-relaxed text-[var(--kp-muted)]">
       <h2 class="text-base font-bold text-[var(--kp-text)]">Scope Limits Outside Application Control</h2>
       <p>
-        Standard static CDN infrastructure (Cloudflare Pages) automatically processes standard HTTP connection metadata (such as your IP address, user agent, and requested static asset paths like <code class="font-mono">/</code> or <code class="font-mono">/aws/m7g-xlarge</code>) in accordance with Cloudflare&rsquo;s edge network operation, and your own browser stores visited URLs in local browser history unless using private browsing. KubePack itself neither accesses nor stores server-side access logs or user-entered YAML data.
+        Standard static CDN infrastructure (Cloudflare Pages) automatically processes standard HTTP connection metadata (such as your IP address, user agent, country, referrer, cache hit status, and requested static asset paths like <code class="font-mono">/</code> or <code class="font-mono">/aws/m7g-xlarge/</code>) to deliver edge security (WAF/DDoS protection) and aggregate operational analytics (aggregate request counts, bandwidth, HTTP status totals, and estimated unique visitors without client-side tracking scripts or cookies). KubePack itself sets zero analytics beacons, stores zero server-side access logs, and never accesses or stores user-entered YAML data. Your own browser stores visited URLs in local browser history unless using private browsing.
       </p>
     </section>
   </article>

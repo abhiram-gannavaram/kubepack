@@ -51,7 +51,7 @@ const jsonLd = {
   '@type': 'TechArticle',
   headline: `${vm.name} ${orchestratorLabel} Allocatable CPU, Memory, Max Pods & Pricing`,
   description: `Exact Kubernetes allocatable capacity and pod limits for ${vm.cloud.toUpperCase()} ${vm.name} (${vm.vcpus} vCPU, ${(vm.memoryMiB / 1024).toFixed(0)} GiB RAM).`,
-  url: `https://kubepack.abhiram.top/${vm.cloud}/${vm.slug}`,
+  url: `https://kubepack.abhiram.top/${vm.cloud}/${vm.slug}/`,
 };
 ---
 
@@ -224,5 +224,15 @@ const jsonLd = {
         </div>
       </section>
     )}
+
+    <aside class="rounded-xl border border-[var(--kp-border)] bg-[var(--kp-surface-2)]/70 p-4 text-xs text-[var(--kp-muted)] space-y-1.5 leading-relaxed">
+      <p class="font-semibold text-[var(--kp-text)]">Data Provenance &amp; Calculation Scope</p>
+      <p>
+        Hardware vCPU, memory, and ENI capacities reflect provider instance specifications; allocatable CPU/RAM and max-pod ceilings are computed from documented {orchestratorLabel} <code class="font-mono">kube-reserved</code>, <code class="font-mono">eviction-hard</code>, and CNI formulas (<a href="/formulas/" class="underline hover:text-sky-600 dark:hover:text-sky-400">see formulas</a>).
+      </p>
+      <p>
+        Pricing shows published primary-region On-Demand catalog snapshots (<code class="font-mono">verified</code>) or <code class="font-mono">estimated</code> reference rates (or <code class="font-mono">N/A (Unpriced)</code> when unavailable — never modeled as $0 compute). Full cluster simulations in the Workbench account for DaemonSet overhead and surface explicit warnings for unsupported constraints (<code class="font-mono">affinity</code>, <code class="font-mono">topologySpreadConstraints</code>, taints, GPUs, PVCs).
+      </p>
+    </aside>
   </div>
 </BaseLayout>

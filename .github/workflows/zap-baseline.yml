@@ -1,0 +1,52 @@
+name: OWASP ZAP Passive Baseline
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: 'Authorized KubePack URL to scan passively (https://kubepack.abhiram.top/ or preview URL)'
+        required: false
+        default: 'https://kubepack.abhiram.top/'
+        type: string
+
+permissions: {}
+
+jobs:
+  zap-passive-baseline:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate authorized KubePack target URL
+        id: target
+        env:
+          INPUT_URL: ${{ inputs.target_url }}
+        run: |
+          URL="${INPUT_URL:-https://kubepack.abhiram.top/}"
+          if ! [[ "$URL" =~ ^https://([a-z0-9-]+\.)?kubepack\.(abhiram\.top|pages\.dev)(/.*)?$ ]]; then
+            echo "ERROR: Refusing unauthorized scan target: $URL"
+            exit 1
+          fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run OWASP ZAP passive baseline scan (conservative 1-min spider)
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: ${{ steps.target.outputs.url }}
+          cmd_options: '-m 1 -I -j'
+          allow_issue_writing: false
+          fail_action: false
+
+      - name: Summarize ZAP passive scan findings
+        if: always()
+        run: |
+          if [ -f report_md.md ]; then
+            cat report_md.md
+          else
+            ls -la
+          fi

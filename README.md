@@ -1,12 +1,14 @@
-# KubePack (`v0.1.1`)
+# KubePack — Kubernetes Capacity & Cloud Cost Simulator (`v0.1.2`)
 
 **Simulate Kubernetes bin-packing, ENI/IP pod ceilings, QoS risks, and hidden cloud costs — 100% offline in your browser.**
 
 - **Live Website:** [https://kubepack.abhiram.top](https://kubepack.abhiram.top)
 - **Repository:** [https://github.com/abhiram-gannavaram/kubepack](https://github.com/abhiram-gannavaram/kubepack)
-- **Release:** [v0.1.1](https://github.com/abhiram-gannavaram/kubepack/releases/tag/v0.1.1) (Previous: [v0.1.0](https://github.com/abhiram-gannavaram/kubepack/releases/tag/v0.1.0))
-- **Status:** **Maintenance Mode** (feature scope frozen; critical bug fixes, security patches, and weekly pricing catalog refreshes only)
+- **Release:** [v0.1.2](https://github.com/abhiram-gannavaram/kubepack/releases/tag/v0.1.2) (Previous: [v0.1.1](https://github.com/abhiram-gannavaram/kubepack/releases/tag/v0.1.1), [v0.1.0](https://github.com/abhiram-gannavaram/kubepack/releases/tag/v0.1.0))
+- **Status:** **Maintenance Mode** (feature scope frozen; security patches, bug fixes, and weekly pricing catalog refreshes only)
 - **License:** [Apache-2.0](./LICENSE)
+
+*(Note: KubePack is a 100% browser-local Kubernetes capacity and cloud cost simulator, unrelated to manifest package managers using a similar name.)*
 
 ---
 
@@ -77,13 +79,13 @@ pnpm test:e2e
 - **Main CI (`ci.yml`):** Runs `pnpm audit`, `osv-scanner`, `gitleaks`, typecheck, ESLint, engine Vitest suite (`>=90%` coverage), Astro build, Playwright E2E across **Chromium and Firefox**, and Python `pytest` on every PR and push to `main`.
 - **Real `kube-scheduler` Validation (`k8s-validation.yml`):** Spins up an ephemeral single-node `kind` cluster (`v0.33.0`) on engine/script changes and compares `@kubepack/engine` `packPodsIntoNodes()` against actual `kube-scheduler` pod placement for CPU-bound, Memory-bound, and oversized Unschedulable scenarios.
 - **Daily Smoke Monitor (`prod-smoke.yml`):** Verifies HTTPS `301` redirect, all critical routes (`/`, `/catalog/`, `/aws/m7g-xlarge/`, `/formulas/`, `/privacy/`, `/robots.txt`, `/sitemap-index.xml`, `/favicon.svg`, `/favicon.ico`, `/404`), strict hash-based CSP (no `'unsafe-inline'`), HSTS/COOP/CORP headers, zero analytics beacon, live `catalog.json`, and async Playwright simulation against `https://kubepack.abhiram.top`.
-- **Weekly Security Scan (`security-scan.yml`):** Runs every Monday (`04:00` UTC) and on `main` pushes with `pnpm audit`, `osv-scanner`, `gitleaks`, and **OpenSSF Scorecard** SARIF publishing.
-- **Weekly Pricing Refresh (`update-pricing.yml`):** Runs every Sunday (`02:00` UTC) to refresh AWS/Azure/GCP catalog pricing via PR; anomaly guardrails fail closed without modifying `catalog.json` if rates swing unexpectedly. *(Because `GITHUB_TOKEN`-opened PRs do not trigger `pull_request` workflows automatically, a maintainer re-triggers CI before merging.)*
+- **Weekly Security & SAST (`security-scan.yml`, `codeql.yml`, `zap-baseline.yml`):** Runs CodeQL (`javascript-typescript` & `python`) on every push/PR/weekly schedule, weekly OpenSSF Scorecard + OSV-Scanner + Gitleaks (`security-scan.yml`), and on-demand conservative OWASP ZAP passive baseline scanning (`zap-baseline.yml`).
+- **Weekly Pricing Refresh (`update-pricing.yml`):** Runs every Sunday (`02:00` UTC) to refresh AWS/Azure/GCP catalog pricing via PR; anomaly guardrails fail closed without modifying `catalog.json` if rates swing unexpectedly. *(Per GitHub Actions recursion rules, `GITHUB_TOKEN`-opened PRs require maintainer "Approve workflows to run" confirmation before `CI/verify` executes.)*
 - **Cloudflare Pages Rollback Runbook:** Production deploys automatically from `main` via Cloudflare Pages (`kubepack`). To roll back instantly at `$0` cost, open Cloudflare Dashboard → **Workers & Pages → `kubepack` → Deployments**, open the `...` menu on any prior successful Production deployment, and select **Rollback to this deployment**.
 
 ## Maintenance Mode Policy
 
-KubePack has transitioned into **Maintenance Mode** starting with `v0.1.1`. The feature set is frozen to keep the tool reliable, free (`$0` hosting), and low-maintenance:
+KubePack has transitioned into **Maintenance Mode** starting with `v0.1.1` (`v0.1.2` security & discovery release). The feature set is frozen to keep the tool reliable, free (`$0` hosting), and low-maintenance:
 - **Accepted:** Bug fixes, scheduling/cost calculation corrections, accessibility or security patches (including Dependabot / OSV / Gitleaks findings), and VM catalog / pricing updates.
 - **Not planned:** New cloud providers, backend services, accounts/telemetry, or UI redesigns.
 

@@ -1,11 +1,22 @@
-# KubePack Implementation & Maintenance Status (`v0.1.1`)
+# KubePack Implementation & Maintenance Status (`v0.1.2`)
 
 **Production URL:** https://kubepack.abhiram.top  
 **Repository:** https://github.com/abhiram-gannavaram/kubepack  
 **License:** Apache-2.0  
-**Release:** `v0.1.1` (Maintenance Mode) — preserving [v0.1.0](https://github.com/abhiram-gannavaram/kubepack/releases/tag/v0.1.0)  
-**Domain Registration:** `abhiram.top` (Porkbun LLC, Registry Expiry `2032-11-21T09:40:41Z`)  
+**Release:** `v0.1.2` (Security Closure & Organic Discovery, Maintenance Mode) — preserving [v0.1.1](https://github.com/abhiram-gannavaram/kubepack/releases/tag/v0.1.1) and [v0.1.0](https://github.com/abhiram-gannavaram/kubepack/releases/tag/v0.1.0)  
+**Domain Registration:** `abhiram.top` (Porkbun LLC, Registry Expiry `2032-11-21T09:40:41Z`, DNSSEC active)  
 **Last Updated:** 2026-12-08
+
+## 0. Security Closure & Discovery Release (`v0.1.2`)
+
+- **Strict Hash-Based CSP & Runtime Hardening (`539e784` → `v0.1.2`):**
+  - Replaced `'unsafe-inline'` in `script-src` and `style-src` with build-time SHA-256 hashes (`scripts/generate-csp-headers.mjs`), removed inline `style=` from `NodePackSvg.tsx`, configured `z.config({ jitless: true })` to eliminate `zod` v4 `Function('')` `eval` probes, escaped `<` in JSON-LD script tags, enforced `MAX_TOTAL_SIMULATED_PODS = 10_000`, and added `COOP: same-origin` / `CORP: same-origin`.
+  - Live `https://kubepack.abhiram.top` verified on `539e784`: `0` `securitypolicyviolation` events, `0` console/page errors, `0` outbound post-load requests, `0` light/dark `axe-core` violations, and Desktop Lighthouse Best Practices **`100`** (`csp-xss: 1`, `inspectorIssuesScore: 1`).
+- **GitHub Security & Supply Chain:**
+  - Enabled **Dependabot alerts**, **Dependabot security updates**, and **Private Vulnerability Reporting** alongside existing Secret Scanning & Push Protection. Closed stale failing non-security major Dependabot PRs (#3–#7) and configured `.github/dependabot.yml` to ignore breaking `npm` major upgrades.
+  - Added `.github/workflows/codeql.yml` (`javascript-typescript` + `python`), `.github/workflows/zap-baseline.yml` (conservative OWASP ZAP passive baseline scan), and `.github/workflows/security-scan.yml` (OpenSSF Scorecard `6.9 / 10` baseline on `539e784` + weekly OSV/Gitleaks).
+- **Organic Discovery & Privacy Transparency:**
+  - Normalized trailing-slash canonical URLs, added Google Search Console verification tag, updated `robots.txt` (allowing `Googlebot`, `Bingbot`, `OAI-SearchBot`, `PerplexityBot`, while disallowing `GPTBot`, `CCBot`, `Google-Extended`), differentiated naming (`KubePack — Kubernetes Capacity & Cloud Cost Simulator`), added provenance disclosures on `/[cloud]/[instance]/`, and updated `/privacy/` with Cloudflare aggregate edge analytics disclosure.
 
 ## 1. Stabilization & Release Verification (`v0.1.1`)
 

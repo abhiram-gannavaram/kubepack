@@ -2,6 +2,18 @@
 
 All notable changes to **KubePack** are documented in this file.
 
+## [0.1.2] - 2026-12-08 (Security Hardening & Discovery)
+
+### Security
+- **Strict Hash-Based CSP & Isolation ([PR #12](https://github.com/abhiram-gannavaram/kubepack/pull/12)):** Eliminated `'unsafe-inline'` from `script-src` and `style-src` using build-time SHA-256 hash generation (`scripts/generate-csp-headers.mjs`), replaced inline `style=` in `NodePackSvg.tsx` with Tailwind utility classes, added `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin`, escaped `<` in JSON-LD script blocks, and disabled `zod` v4 `Function('')` JIT checks (`z.config({ jitless: true })`).
+- **Aggregate Pod Cap & Workflow Hardening ([PR #12](https://github.com/abhiram-gannavaram/kubepack/pull/12)):** Added `MAX_TOTAL_SIMULATED_PODS = 10_000` across multi-workload simulations, hardened all GitHub Actions workflows with top-level `permissions: {}` and `persist-credentials: false`, removed `--force` push in `update-pricing.yml`, added weekly OpenSSF Scorecard + OSV-Scanner + Gitleaks workflow (`.github/workflows/security-scan.yml`), enabled GitHub Dependabot alerts / security updates / Private Vulnerability Reporting, and closed stale failing major Dependabot PRs (#3–#7).
+- **SAST & Passive DAST Automation:** Added **CodeQL** static analysis for `javascript-typescript` and `python` (`.github/workflows/codeql.yml`) and conservative **OWASP ZAP** passive baseline scanning workflow (`.github/workflows/zap-baseline.yml`), plus full incident response runbook in `SECURITY.md`.
+
+### SEO & Privacy Transparency
+- Normalized canonical `<link rel="canonical">` and JSON-LD URLs to trailing-slash format matching `sitemap-0.xml` and Cloudflare `308` redirects.
+- Differentiated product positioning as **KubePack — Kubernetes Capacity & Cloud Cost Simulator**.
+- Updated `robots.txt` to allow search engine crawlers (`Googlebot`, `Bingbot`, `OAI-SearchBot`, `PerplexityBot`) while disallowing AI training scrapers (`GPTBot`, `CCBot`, `Google-Extended`), added Google Search Console verification tag, and added data provenance/limitation disclosures on `/[cloud]/[instance]/` and aggregate Cloudflare edge analytics disclosure on `/privacy/`.
+
 ## [0.1.1] - 2026-12-08
 
 ### Fixed
