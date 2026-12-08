@@ -15,6 +15,10 @@ import {
   exportKarpenterNodePool,
   exportMarkdownReport,
   exportTerraformHcl,
+  formatHourlyPrice,
+  formatMonthlyCompute,
+  formatMonthlyTotal,
+  isInstancePricingUnavailable,
   simulateCluster,
   type CatalogData,
   type DaemonSetSpec,
@@ -254,5 +258,115 @@ describe('QoS Classification & Exporters', () => {
 
     expect(decodeShareState('').valid).toBe(false);
     expect(decodeShareState('invalid-garbage-$$$').valid).toBe(false);
+  });
+
+  it('formats unavailable pricing consistently across helpers, exporters, partial-unpriced, all-unpriced, and incompatible scenarios', () => {
+    const baseVm = catalog.instances.find((i) => i.name === 'm7g.xlarge')!;
+    const largerVm = catalog.instances.find((i) => i.name === 'm7g.2xlarge')!;
+
+    expect(isInstancePricingUnavailable({ hourlyOnDemandUsd: 0, priceStatus: 'verified' })).toBe(true);
+    expect(isInstancePricingUnavailable({ hourlyOnDemandUsd: -1, priceStatus: 'verified' })).toBe(true);
+    expect(isInstancePricingUnavailable({ hourlyOnDemandUsd: Number.NaN, priceStatus: 'verified' })).toBe(true);
+    expect(isInstancePricingUnavailable({ hourlyOnDemandUsd: 0.1632, priceStatus: 'unavailable' })).toBe(true);
+    expect(isInstancePricingUnavailable({ hourlyOnDemandUsd: 0.1632, priceStatus: 'verified' })).toBe(false);
+
+    expect(formatHourlyPrice(0, 'unavailable', 'USD')).toBe('N/A');
+    expect(formatHourlyPrice(0.1632, 'verified', 'USD')).toBe('USD $0.1632/hr');
+    expect(formatMonthlyCompute(0, 'unavailable', 0)).toBe('Unpriced');
+    expect(formatMonthlyCompute(238.27, 'verified', 0)).toBe('$238');
+    expect(formatMonthlyTotal(100, 'unavailable', 0)).toBe('N/A');
+    expect(formatMonthlyTotal(338.27, 'verified', 0)).toBe('$338');
+
+    const zeroUnpricedVm = {
+      ...baseVm,
+      id: 'aws:m7g.xlarge-unpriced',
+      name: 'm7g.xlarge-unpriced',
+      slug: 'm7g-xlarge-unpriced',
+      hourlyOnDemandUsd: 0,
+    };
+    const statusFlaggedUnpricedVm = {
+      ...largerVm,
+      id: 'aws:m7g.2xlarge-unpriced',
+      name: 'm7g.2xlarge-unpriced',
+      slug: 'm7g-2xlarge-unpriced',
+      priceStatus: 'unavailable' as const,
+    };
+
+    // Mixed priced + unavailable VMs (both hourly=0 and priceStatus='unavailable' with positive price)
+    const partialResults = simulateCluster({
+      instances: [zeroUnpricedVm, statusFlaggedUnpricedVm, baseVm],
+      workloads: WORKLOAD_PRESETS[0]!.workloads,
+      daemonSets: defaultDaemonSets,
+      clusterConfig: DEFAULT_CLUSTER_CONFIG,
+      hiddenCostConfig: DEFAULT_HIDDEN_COST_CONFIG,
+      pricingByCloud: catalog.cloudPricingDefaults,
+      regionsByCloud: catalog.regions,
+    });
+    expect(partialResults[0]!.instance.id).toBe(baseVm.id);
+    expect(partialResults[1]!.priceProvenance.status).toBe('unavailable');
+    expect(partialResults[1]!.deltaVsBestPct).toBeUndefined();
+    expect(partialResults[2]!.priceProvenance.status).toBe('unavailable');
+    expect(partialResults[2]!.deltaVsBestPct).toBeUndefined();
+
+    const mdMixedWithUnpricedSelected = exportMarkdownReport(
+      partialResults,
+      partialResults[1]!,
+      DEFAULT_CLUSTER_CONFIG,
+      DEFAULT_HIDDEN_COST_CONFIG,
+    );
+    expect(mdMixedWithUnpricedSelected).toContain('UNAVAILABLE (N/A,');
+    expect(mdMixedWithUnpricedSelected).toContain('**Estimated Monthly Cost:** **N/A** (Compute pricing unavailable; non-compute infra');
+    expect(mdMixedWithUnpricedSelected).toContain('| Unpriced | N/A |');
+    expect(mdMixedWithUnpricedSelected).not.toContain('$0.0000/hr');
+    expect(mdMixedWithUnpricedSelected).toContain(`$${partialResults[0]!.costs.computeMonthlyUsd.toFixed(0)}`);
+
+    const karpUnpriced = exportKarpenterNodePool(
+      partialResults[1]!,
+      DEFAULT_CLUSTER_CONFIG,
+      DEFAULT_HIDDEN_COST_CONFIG,
+    );
+    expect(karpUnpriced).toContain('compute pricing N/A (Unpriced)');
+    expect(karpUnpriced).not.toContain('$0.00/mo compute');
+
+    // All unavailable VMs: ranks by packing efficiency (not partial hidden infra cost) & exports N/A
+    const allUnpricedResults = simulateCluster({
+      instances: [zeroUnpricedVm, statusFlaggedUnpricedVm],
+      workloads: WORKLOAD_PRESETS[0]!.workloads,
+      daemonSets: defaultDaemonSets,
+      clusterConfig: DEFAULT_CLUSTER_CONFIG,
+      hiddenCostConfig: DEFAULT_HIDDEN_COST_CONFIG,
+      pricingByCloud: catalog.cloudPricingDefaults,
+      regionsByCloud: catalog.regions,
+    });
+    expect(allUnpricedResults.every((r) => r.priceProvenance.status === 'unavailable')).toBe(true);
+    expect(allUnpricedResults.every((r) => r.deltaVsBestPct === undefined)).toBe(true);
+    const eff0 = (allUnpricedResults[0]!.cpuUtilizationPct + allUnpricedResults[0]!.memoryUtilizationPct) / 2;
+    const eff1 = (allUnpricedResults[1]!.cpuUtilizationPct + allUnpricedResults[1]!.memoryUtilizationPct) / 2;
+    expect(eff0).toBeGreaterThanOrEqual(eff1);
+
+    const mdAllUnpriced = exportMarkdownReport(
+      allUnpricedResults,
+      allUnpricedResults[0]!,
+      DEFAULT_CLUSTER_CONFIG,
+      DEFAULT_HIDDEN_COST_CONFIG,
+    );
+    expect(mdAllUnpriced).toContain('**Estimated Monthly Cost:** **N/A**');
+    expect(mdAllUnpriced).toContain('UNAVAILABLE (N/A,');
+    const rowLines = mdAllUnpriced.split('\n').filter((line) => line.startsWith('| `'));
+    expect(rowLines.length).toBe(2);
+    expect(rowLines.every((line) => line.endsWith('| Unpriced | N/A |'))).toBe(true);
+
+    // Incompatible selected instance renders N/A (Incompatible instance)
+    const incompatibleSelected = {
+      ...partialResults[0]!,
+      compatible: false,
+    };
+    const mdIncompatible = exportMarkdownReport(
+      partialResults,
+      incompatibleSelected,
+      DEFAULT_CLUSTER_CONFIG,
+      DEFAULT_HIDDEN_COST_CONFIG,
+    );
+    expect(mdIncompatible).toContain('**Estimated Monthly Cost:** **N/A** (Incompatible instance)');
   });
 });

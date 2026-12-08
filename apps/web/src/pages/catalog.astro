@@ -1,5 +1,10 @@
 ---
-import { calculateAksAllocatable, calculateEksAllocatable, calculateGkeAllocatable } from '@kubepack/engine';
+import {
+  calculateAksAllocatable,
+  calculateEksAllocatable,
+  calculateGkeAllocatable,
+  isInstancePricingUnavailable,
+} from '@kubepack/engine';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getCatalog } from '../lib/catalog';
 
@@ -68,7 +73,9 @@ function getAllocSummary(vm: (typeof catalog.instances)[number]) {
                     <td class="px-2 py-2 text-right font-mono">{alloc.allocatableCpuMillicores}m</td>
                     <td class="px-2 py-2 text-right font-mono">{alloc.allocatableMemoryMiB} MiB</td>
                     <td class="px-2 py-2 text-right font-mono font-semibold">{alloc.maxPods}</td>
-                    <td class="px-2 py-2 text-right font-mono">${vm.hourlyOnDemandUsd.toFixed(4)}</td>
+                    <td class="px-2 py-2 text-right font-mono">
+                      {isInstancePricingUnavailable(vm) ? 'N/A' : `$${vm.hourlyOnDemandUsd.toFixed(4)}`}
+                    </td>
                     <td class="px-3 py-2 text-right">
                       <a
                         href={`/?cloud=${vm.cloud}&instance=${vm.slug}`}

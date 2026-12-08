@@ -6,6 +6,7 @@ import {
   WORKLOAD_PRESETS,
   decodeShareState,
   encodeShareState,
+  formatHourlyPrice,
   parseKubernetesYaml,
   simulateCluster,
   type CatalogData,
@@ -722,6 +723,7 @@ export function Workbench({ catalog }: WorkbenchProps) {
               config={hiddenCost}
               customHourlyPriceUsd={clusterConfig.customHourlyPriceUsd}
               costs={selectedResult?.costs}
+              priceUnavailable={selectedResult?.priceProvenance.status === 'unavailable'}
               onChange={setHiddenCost}
               onCustomHourlyChange={(val) =>
                 setClusterConfig((prev) => ({ ...prev, customHourlyPriceUsd: val }))
@@ -803,8 +805,11 @@ export function Workbench({ catalog }: WorkbenchProps) {
                     {selectedResult.priceProvenance.status}
                   </span>
                   <span className="font-mono text-[var(--kp-text)]">
-                    {selectedResult.priceProvenance.currency} $
-                    {selectedResult.priceProvenance.effectiveHourlyUsd.toFixed(4)}/hr
+                    {formatHourlyPrice(
+                      selectedResult.priceProvenance.effectiveHourlyUsd,
+                      selectedResult.priceProvenance.status,
+                      selectedResult.priceProvenance.currency,
+                    )}
                   </span>
                   <span>
                     ({selectedResult.priceProvenance.pricingModel} &bull;{' '}

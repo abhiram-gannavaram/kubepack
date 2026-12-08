@@ -5,6 +5,7 @@ interface HiddenCostPanelProps {
   config: HiddenCostConfig;
   customHourlyPriceUsd?: number;
   costs?: CostBreakdown;
+  priceUnavailable?: boolean;
   onChange: (next: HiddenCostConfig) => void;
   onCustomHourlyChange: (val?: number) => void;
 }
@@ -14,6 +15,7 @@ export function HiddenCostPanel({
   config,
   customHourlyPriceUsd,
   costs,
+  priceUnavailable = false,
   onChange,
   onCustomHourlyChange,
 }: HiddenCostPanelProps) {
@@ -241,8 +243,10 @@ export function HiddenCostPanel({
       {costs && (
         <div className="rounded-lg border border-[var(--kp-border)] bg-[var(--kp-bg)] p-2.5 text-[11px] text-[var(--kp-muted)] space-y-1">
           <div className="flex justify-between font-mono">
-            <span>Published fixed/hourly rates:</span>
-            <strong className="text-[var(--kp-text)]">${costs.publishedRatesTotalUsd.toFixed(2)}/mo</strong>
+            <span>{priceUnavailable ? 'Published non-compute infra rates:' : 'Published fixed/hourly rates:'}</span>
+            <strong className="text-[var(--kp-text)]">
+              ${costs.publishedRatesTotalUsd.toFixed(2)}/mo{priceUnavailable ? ' (VM N/A)' : ''}
+            </strong>
           </div>
           <div className="flex justify-between font-mono">
             <span>Estimated usage-based (NAT GB + Cross-AZ):</span>

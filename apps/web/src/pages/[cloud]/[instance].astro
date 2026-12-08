@@ -4,6 +4,7 @@ import {
   calculateAksAllocatable,
   calculateEksAllocatable,
   calculateGkeAllocatable,
+  isInstancePricingUnavailable,
   type VmInstance,
 } from '@kubepack/engine';
 import BaseLayout from '../../layouts/BaseLayout.astro';
@@ -23,12 +24,15 @@ interface Props {
 
 const { vm } = Astro.props;
 
-const monthlyOnDemand = (vm.hourlyOnDemandUsd * HOURS_PER_MONTH).toFixed(2);
-const monthlySpot = (
-  vm.hourlyOnDemandUsd *
-  (1 - vm.spotDiscountPct / 100) *
-  HOURS_PER_MONTH
-).toFixed(2);
+const isUnpriced = isInstancePricingUnavailable(vm);
+const monthlyOnDemand = isUnpriced ? null : (vm.hourlyOnDemandUsd * HOURS_PER_MONTH).toFixed(2);
+const monthlySpot = isUnpriced
+  ? null
+  : (
+      vm.hourlyOnDemandUsd *
+      (1 - vm.spotDiscountPct / 100) *
+      HOURS_PER_MONTH
+    ).toFixed(2);
 
 const awsStd = vm.cloud === 'aws' ? calculateEksAllocatable(vm, 'standard-eni') : null;
 const awsPd = vm.cloud === 'aws' ? calculateEksAllocatable(vm, 'prefix-delegation') : null;
@@ -53,7 +57,7 @@ const jsonLd = {
 
 <BaseLayout
   title={`${vm.name} ${orchestratorLabel} Max Pods, Allocatable CPU/RAM & Cost — KubePack`}
-  description={`Exact Kubernetes node sizing for ${vm.cloud.toUpperCase()} ${vm.name}: ${primaryAlloc.allocatableCpuMillicores}m allocatable CPU, ${primaryAlloc.allocatableMemoryMiB} MiB allocatable RAM, ${primaryAlloc.maxPods} max pods, and $${monthlyOnDemand}/mo On-Demand.`}
+  description={`Exact Kubernetes node sizing for ${vm.cloud.toUpperCase()} ${vm.name}: ${primaryAlloc.allocatableCpuMillicores}m allocatable CPU, ${primaryAlloc.allocatableMemoryMiB} MiB allocatable RAM, ${primaryAlloc.maxPods} max pods, and ${isUnpriced ? 'pricing unavailable (N/A)' : `$${monthlyOnDemand}/mo On-Demand`}.`}
   canonicalPath={`/${vm.cloud}/${vm.slug}`}
   jsonLd={jsonLd}
 >
@@ -72,10 +76,12 @@ const jsonLd = {
         <h1 class="mt-2 font-mono text-2xl font-bold text-[var(--kp-text)]">{vm.name}</h1>
         <p class="text-sm text-[var(--kp-muted)] mt-1">
           {vm.vcpus} vCPUs &bull; {(vm.memoryMiB / 1024).toFixed(0)} GiB ({vm.memoryMiB} MiB) RAM &bull;{' '}
-          {vm.currency ?? 'USD'} ${vm.hourlyOnDemandUsd.toFixed(4)}/hr (${monthlyOnDemand}/mo On-Demand, ~${monthlySpot}/mo Spot est.)
+          {isUnpriced
+            ? 'Pricing: N/A (Unpriced)'
+            : `${vm.currency ?? 'USD'} $${vm.hourlyOnDemandUsd.toFixed(4)}/hr ($${monthlyOnDemand}/mo On-Demand, ~$${monthlySpot}/mo Spot est.)`}
         </p>
         <p class="text-[11px] text-[var(--kp-muted)] mt-1">
-          Pricing status: <strong class="uppercase text-[var(--kp-text)]">{vm.priceStatus ?? 'estimated'}</strong> &bull;
+          Pricing status: <strong class="uppercase text-[var(--kp-text)]">{isUnpriced ? 'unavailable' : (vm.priceStatus ?? 'estimated')}</strong> &bull;
           Source: {vm.priceSource ?? 'Reference Catalog'} &bull;
           Updated: {(vm.priceUpdatedAt ?? '2026-12-08').slice(0, 10)}
         </p>

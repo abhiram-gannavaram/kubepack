@@ -428,12 +428,15 @@ export function simulateCluster(params: {
     if (aUnpriced !== bUnpriced) {
       return aUnpriced - bUnpriced;
     }
-    if (a.costs.totalMonthlyUsd !== b.costs.totalMonthlyUsd) {
+    if (aUnpriced === 0 && a.costs.totalMonthlyUsd !== b.costs.totalMonthlyUsd) {
       return a.costs.totalMonthlyUsd - b.costs.totalMonthlyUsd;
     }
     const aEff = (a.cpuUtilizationPct + a.memoryUtilizationPct) / 2;
     const bEff = (b.cpuUtilizationPct + b.memoryUtilizationPct) / 2;
-    return bEff - aEff;
+    if (aEff !== bEff) {
+      return bEff - aEff;
+    }
+    return a.nodeCount - b.nodeCount;
   });
 
   const bestPriced = compatibleResults.find((r) => r.priceProvenance.status !== 'unavailable');

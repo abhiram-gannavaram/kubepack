@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import type { InstanceSimulationResult } from '@kubepack/engine';
+import {
+  formatMonthlyCompute,
+  formatMonthlyTotal,
+  type InstanceSimulationResult,
+} from '@kubepack/engine';
 
 interface InstanceTableProps {
   results: InstanceSimulationResult[];
@@ -108,18 +112,22 @@ export function InstanceTable({ results, selectedInstanceId, onSelect }: Instanc
                   <td className="px-2 py-2 text-right font-mono">
                     {!r.compatible
                       ? '—'
-                      : r.priceProvenance.status === 'unavailable'
-                        ? 'Unpriced'
-                        : `$${r.costs.computeMonthlyUsd.toFixed(0)}`}
+                      : formatMonthlyCompute(
+                          r.costs.computeMonthlyUsd,
+                          r.priceProvenance.status,
+                          0,
+                        )}
                   </td>
                   <td className="px-3 py-2 text-right font-mono font-semibold whitespace-nowrap">
                     {!r.compatible ? (
                       '—'
                     ) : r.priceProvenance.status === 'unavailable' ? (
-                      <span className="text-rose-700 dark:text-rose-300">N/A</span>
+                      <span className="text-rose-700 dark:text-rose-300">
+                        {formatMonthlyTotal(r.costs.totalMonthlyUsd, r.priceProvenance.status, 0)}
+                      </span>
                     ) : (
                       <>
-                        ${r.costs.totalMonthlyUsd.toFixed(0)}
+                        {formatMonthlyTotal(r.costs.totalMonthlyUsd, r.priceProvenance.status, 0)}
                         {r.deltaVsBestPct !== undefined && r.deltaVsBestPct > 0 && (
                           <span className="ml-1 text-[10px] font-normal text-[var(--kp-muted)]">
                             (+{r.deltaVsBestPct}%)
