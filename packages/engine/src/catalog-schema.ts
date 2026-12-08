@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+z.config({ jitless: true });
+
 const PriceStatusSchema = z.enum(['verified', 'estimated', 'manual', 'unavailable']);
 
 export const RegionPricingOptionSchema = z.object({

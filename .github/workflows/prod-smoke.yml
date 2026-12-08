@@ -5,8 +5,7 @@ on:
     - cron: '0 6 * * *' # Daily 06:00 UTC on GitHub-hosted runner (free on public repos)
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: prod-smoke
@@ -14,10 +13,14 @@ concurrency:
 
 jobs:
   smoke:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -51,11 +54,19 @@ jobs:
           echo "GET /404-check -> ${not_found}"
           [ "$not_found" = "404" ]
 
-          # Verify zero RUM beacon & critical security headers
+          # Verify zero RUM beacon & strict security headers
           headers=$(curl -sSI "$BASE/")
-          echo "$headers" | grep -qi "content-security-policy:"
-          echo "$headers" | grep -qi "strict-transport-security:"
-          echo "$headers" | grep -qi "x-content-type-options: nosniff"
+          csp=$(echo "$headers" | grep -i "^content-security-policy:" || true)
+          [ -n "$csp" ]
+          echo "$csp" | grep -q "'sha256-"
+          if echo "$csp" | grep -qi "'unsafe-inline'"; then
+            echo "ERROR: Unexpected 'unsafe-inline' in live Content-Security-Policy"
+            exit 1
+          fi
+          echo "$headers" | grep -qi "^strict-transport-security:"
+          echo "$headers" | grep -qi "^x-content-type-options: nosniff"
+          echo "$headers" | grep -qi "^cross-origin-opener-policy: same-origin"
+          echo "$headers" | grep -qi "^cross-origin-resource-policy: same-origin"
           if curl -sS -H "Accept: text/html" -A "Mozilla/5.0" "$BASE/" | grep -q "cloudflareinsights"; then
             echo "ERROR: Unexpected Cloudflare beacon injected on kubepack.abhiram.top"
             exit 1

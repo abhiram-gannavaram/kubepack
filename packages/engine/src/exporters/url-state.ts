@@ -1,5 +1,7 @@
 import LZString from 'lz-string';
 import { z } from 'zod';
+
+z.config({ jitless: true });
 import { classifyWorkloadQos } from '../diagnostics/qos.js';
 import type {
   ClusterConfig,

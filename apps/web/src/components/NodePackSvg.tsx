@@ -6,13 +6,17 @@ interface NodePackSvgProps {
 }
 
 const POD_PALETTE = [
-  { fill: '#0284c7', label: 'sky' },
-  { fill: '#7c3aed', label: 'violet' },
-  { fill: '#0d9488', label: 'teal' },
-  { fill: '#d97706', label: 'amber' },
-  { fill: '#db2777', label: 'pink' },
-  { fill: '#4f46e5', label: 'indigo' },
+  { fill: '#0284c7', bgClass: 'bg-[#0284c7]', label: 'sky' },
+  { fill: '#7c3aed', bgClass: 'bg-[#7c3aed]', label: 'violet' },
+  { fill: '#0d9488', bgClass: 'bg-[#0d9488]', label: 'teal' },
+  { fill: '#d97706', bgClass: 'bg-[#d97706]', label: 'amber' },
+  { fill: '#db2777', bgClass: 'bg-[#db2777]', label: 'pink' },
+  { fill: '#4f46e5', bgClass: 'bg-[#4f46e5]', label: 'indigo' },
 ];
+
+const PALETTE_BG_CLASS: Record<string, string> = Object.fromEntries(
+  POD_PALETTE.map((entry) => [entry.fill, entry.bgClass]),
+);
 
 export function NodePackSvg({ result }: NodePackSvgProps) {
   const [dimension, setDimension] = useState<'memory' | 'cpu'>('memory');
@@ -119,8 +123,7 @@ export function NodePackSvg({ result }: NodePackSvgProps) {
           return (
             <span key={id} className="inline-flex items-center gap-1.5">
               <span
-                className="h-2.5 w-2.5 rounded-sm"
-                style={{ backgroundColor: color }}
+                className={`h-2.5 w-2.5 rounded-sm ${PALETTE_BG_CLASS[color] ?? 'bg-[#0284c7]'}`}
                 aria-hidden="true"
               ></span>
               {sample?.workloadName ?? id}

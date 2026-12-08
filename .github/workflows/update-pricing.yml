@@ -5,16 +5,19 @@ on:
     - cron: '0 2 * * 0' # Every Sunday 02:00 UTC
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   refresh-catalog:
+    permissions:
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Python 3.12
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -32,6 +35,9 @@ jobs:
           GCP_BILLING_API_KEY: ${{ secrets.GCP_BILLING_API_KEY }}
         run: python data-pipeline/fetch_pricing.py
 
+      # Note: PRs created by GITHUB_TOKEN intentionally do NOT trigger pull_request CI workflows
+      # (GitHub security restriction). A maintainer must close & reopen the PR or push a commit
+      # to trigger required CI checks before merging.
       - name: Open PR if pricing catalog changed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -41,15 +47,18 @@ jobs:
             exit 0
           fi
           BRANCH="chore/pricing-refresh-$(date -u +%Y%m%d)"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            echo "Branch $BRANCH already exists on origin; skipping duplicate PR creation."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
           git add apps/web/public/data/v1/catalog.json
           git commit -m "chore(catalog): automated weekly cloud pricing refresh"
-          git push origin "$BRANCH" --force
+          git push -u origin "$BRANCH"
           gh pr create \
             --base main \
             --head "$BRANCH" \
             --title "chore(catalog): weekly cloud pricing refresh ($(date -u +%Y-%m-%d))" \
-            --body "Automated weekly pricing refresh validated against Pydantic schema and anomaly guardrails (>30% VM drop / >50% median swing rejected). Review CI checks before merging." \
-            || echo "PR already exists for $BRANCH"
+            --body "Automated weekly pricing refresh validated against Pydantic schema and anomaly guardrails (>30% VM drop / >50% median swing rejected). Note: PRs opened by GITHUB_TOKEN do not auto-trigger pull_request CI; close/reopen or push an empty commit to run required CI checks before merging."
