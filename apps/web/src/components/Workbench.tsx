@@ -391,7 +391,7 @@ export function Workbench({ catalog }: WorkbenchProps) {
                 Kubernetes Bin-Packing, ENI/IP &amp; Hidden Cloud Cost Simulator
               </h1>
               <span className="inline-flex items-center rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
-                Public Beta &bull; v0.1.0
+                Public Beta &bull; v0.1.1
               </span>
             </div>
             <p className="text-xs text-[var(--kp-muted)] mt-0.5">
