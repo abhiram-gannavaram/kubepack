@@ -4,11 +4,55 @@ import type {
   CostBreakdown,
   HiddenCostConfig,
   PriceProvenance,
+  PriceStatus,
   RegionPricingOption,
   VmInstance,
 } from '../types.js';
 
 export const HOURS_PER_MONTH = 730;
+
+export function isInstancePricingUnavailable(
+  instance: Pick<VmInstance, 'hourlyOnDemandUsd' | 'priceStatus'>,
+): boolean {
+  return (
+    !Number.isFinite(instance.hourlyOnDemandUsd) ||
+    instance.hourlyOnDemandUsd <= 0 ||
+    instance.priceStatus === 'unavailable'
+  );
+}
+
+export function formatHourlyPrice(
+  hourlyUsd: number,
+  status: PriceStatus,
+  currency = 'USD',
+): string {
+  if (status === 'unavailable' || !Number.isFinite(hourlyUsd)) {
+    return 'N/A';
+  }
+  return `${currency} $${hourlyUsd.toFixed(4)}/hr`;
+}
+
+export function formatMonthlyCompute(
+  computeMonthlyUsd: number,
+  status: PriceStatus,
+  decimals = 0,
+): string {
+  if (status === 'unavailable' || !Number.isFinite(computeMonthlyUsd)) {
+    return 'Unpriced';
+  }
+  return `$${computeMonthlyUsd.toFixed(decimals)}`;
+}
+
+export function formatMonthlyTotal(
+  totalMonthlyUsd: number,
+  status: PriceStatus,
+  decimals = 0,
+): string {
+  if (status === 'unavailable' || !Number.isFinite(totalMonthlyUsd)) {
+    return 'N/A';
+  }
+  return `$${totalMonthlyUsd.toFixed(decimals)}`;
+}
 
 export function resolvePriceProvenance(
   instance: VmInstance,
@@ -35,7 +79,7 @@ export function resolvePriceProvenance(
     };
   }
 
-  if (instance.hourlyOnDemandUsd <= 0) {
+  if (isInstancePricingUnavailable(instance)) {
     return {
       cloud: clusterConfig.cloud,
       region,

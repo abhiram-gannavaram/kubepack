@@ -29,34 +29,52 @@ const daemonSets = catalog.daemonSets.map((d) => ({
 }));
 const workloads = WORKLOAD_PRESETS[1].workloads;
 
-function runTfCase(name, hclContent, harnessContent) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `kubepack-tf-${name}-`));
+function getAvailableIacTools() {
+  const tools = ['terraform'];
   try {
-    fs.writeFileSync(path.join(dir, 'main.tf'), hclContent, 'utf8');
-    fs.writeFileSync(path.join(dir, 'harness.tf'), harnessContent, 'utf8');
+    execFileSync('tofu', ['version'], { stdio: 'pipe' });
+    tools.push('tofu');
+  } catch {
+    // OpenTofu not installed in environment
+  }
+  return tools;
+}
 
-    execFileSync('terraform', ['fmt', '-check', '-diff', 'main.tf'], {
-      cwd: dir,
-      stdio: 'pipe',
-    });
-    execFileSync('terraform', ['init', '-backend=false', '-input=false'], {
-      cwd: dir,
-      stdio: 'pipe',
-    });
-    const out = execFileSync('terraform', ['validate', '-json'], {
-      cwd: dir,
-      encoding: 'utf8',
-    });
-    const parsed = JSON.parse(out);
-    if (!parsed.valid) {
-      throw new Error(`terraform validate invalid for ${name}: ${out}`);
+const IAC_TOOLS = getAvailableIacTools();
+
+function runTfCase(name, hclContent, harnessContent) {
+  for (const bin of IAC_TOOLS) {
+    const label = bin === 'tofu' ? 'OpenTofu' : 'Terraform';
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), `kubepack-${bin}-${name}-`));
+    try {
+      fs.writeFileSync(path.join(dir, 'main.tf'), hclContent, 'utf8');
+      fs.writeFileSync(path.join(dir, 'harness.tf'), harnessContent, 'utf8');
+
+      execFileSync(bin, ['fmt', '-check', '-diff', 'main.tf'], {
+        cwd: dir,
+        stdio: 'pipe',
+      });
+      execFileSync(bin, ['init', '-backend=false', '-input=false'], {
+        cwd: dir,
+        stdio: 'pipe',
+      });
+      const out = execFileSync(bin, ['validate', '-json'], {
+        cwd: dir,
+        encoding: 'utf8',
+      });
+      const parsed = JSON.parse(out);
+      if (!parsed.valid) {
+        throw new Error(`${bin} validate invalid for ${name}: ${out}`);
+      }
+      const diagNotes = (parsed.diagnostics ?? [])
+        .map((d) => `${d.severity}: ${d.summary} (${d.detail ?? ''} @ ${d.range?.filename ?? ''}:${d.range?.start?.line ?? ''})`)
+        .join('; ');
+      console.log(
+        `[PASS] ${label} (${name}): fmt + init -backend=false + validate (0 errors, ${parsed.warning_count} warnings${diagNotes ? ` -> ${diagNotes}` : ''})`,
+      );
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
     }
-    const diagNotes = (parsed.diagnostics ?? []).map((d) => `${d.severity}: ${d.summary} (${d.detail ?? ''} @ ${d.range?.filename ?? ''}:${d.range?.start?.line ?? ''})`).join('; ');
-    console.log(
-      `[PASS] Terraform (${name}): fmt + init -backend=false + validate (0 errors, ${parsed.warning_count} warnings${diagNotes ? ` -> ${diagNotes}` : ''})`,
-    );
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
@@ -157,24 +175,27 @@ module "vpc" {
   source = "./vpc_stub"
 }
 `;
-  const dirAws = fs.mkdtempSync(path.join(os.tmpdir(), 'kubepack-tf-aws-'));
-  try {
-    fs.mkdirSync(path.join(dirAws, 'vpc_stub'));
-    fs.writeFileSync(
-      path.join(dirAws, 'vpc_stub/main.tf'),
-      `output "vpc_id" { value = "vpc-123456" }\noutput "private_route_table_ids" { value = ["rtb-123456"] }\n`,
-      'utf8',
-    );
-    fs.writeFileSync(path.join(dirAws, 'main.tf'), tfAws, 'utf8');
-    fs.writeFileSync(path.join(dirAws, 'harness.tf'), awsHarness, 'utf8');
-    execFileSync('terraform', ['fmt', '-check', '-diff', 'main.tf'], { cwd: dirAws, stdio: 'pipe' });
-    execFileSync('terraform', ['init', '-backend=false', '-input=false'], { cwd: dirAws, stdio: 'pipe' });
-    const out = execFileSync('terraform', ['validate', '-json'], { cwd: dirAws, encoding: 'utf8' });
-    const parsed = JSON.parse(out);
-    if (!parsed.valid) throw new Error(`AWS validate failed: ${out}`);
-    console.log(`[PASS] Terraform (aws): fmt + init -backend=false + validate (0 errors, ${parsed.warning_count} warnings)`);
-  } finally {
-    fs.rmSync(dirAws, { recursive: true, force: true });
+  for (const bin of IAC_TOOLS) {
+    const label = bin === 'tofu' ? 'OpenTofu' : 'Terraform';
+    const dirAws = fs.mkdtempSync(path.join(os.tmpdir(), `kubepack-${bin}-aws-`));
+    try {
+      fs.mkdirSync(path.join(dirAws, 'vpc_stub'));
+      fs.writeFileSync(
+        path.join(dirAws, 'vpc_stub/main.tf'),
+        `output "vpc_id" { value = "vpc-123456" }\noutput "private_route_table_ids" { value = ["rtb-123456"] }\n`,
+        'utf8',
+      );
+      fs.writeFileSync(path.join(dirAws, 'main.tf'), tfAws, 'utf8');
+      fs.writeFileSync(path.join(dirAws, 'harness.tf'), awsHarness, 'utf8');
+      execFileSync(bin, ['fmt', '-check', '-diff', 'main.tf'], { cwd: dirAws, stdio: 'pipe' });
+      execFileSync(bin, ['init', '-backend=false', '-input=false'], { cwd: dirAws, stdio: 'pipe' });
+      const out = execFileSync(bin, ['validate', '-json'], { cwd: dirAws, encoding: 'utf8' });
+      const parsed = JSON.parse(out);
+      if (!parsed.valid) throw new Error(`AWS ${bin} validate failed: ${out}`);
+      console.log(`[PASS] ${label} (aws): fmt + init -backend=false + validate (0 errors, ${parsed.warning_count} warnings)`);
+    } finally {
+      fs.rmSync(dirAws, { recursive: true, force: true });
+    }
   }
 
   // 2. Validate Terraform GCP

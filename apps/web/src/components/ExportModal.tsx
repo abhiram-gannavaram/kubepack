@@ -112,7 +112,7 @@ export function ExportModal({
               }}
               className={`rounded-md px-3 py-1.5 font-medium cursor-pointer min-h-[36px] ${
                 tab === id
-                  ? 'bg-sky-600 text-white'
+                  ? 'bg-sky-700 text-white'
                   : 'bg-[var(--kp-surface-2)] text-[var(--kp-muted)] hover:text-[var(--kp-text)]'
               }`}
             >
@@ -153,7 +153,7 @@ export function ExportModal({
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 cursor-pointer min-h-[40px]"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-800 cursor-pointer min-h-[40px]"
           >
             {copied ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
             {copied ? 'Copied!' : 'Copy Output'}
