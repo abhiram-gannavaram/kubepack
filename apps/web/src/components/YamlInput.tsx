@@ -110,7 +110,7 @@ export function YamlInput({ parseYaml, onImport }: YamlInputProps) {
             void handleParse();
           }}
           disabled={parsing}
-          className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500 disabled:opacity-60 cursor-pointer min-h-[40px]"
+          className="rounded-lg bg-sky-700 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-800 focus:outline-none focus:ring-2 focus:ring-sky-500 disabled:opacity-60 cursor-pointer min-h-[40px]"
         >
           {parsing ? 'Parsing...' : 'Parse & Simulate YAML'}
         </button>
@@ -138,7 +138,7 @@ export function YamlInput({ parseYaml, onImport }: YamlInputProps) {
               : ''}
           </p>
           {status.warnings && status.warnings.length > 0 && (
-            <ul className="list-disc pl-4 text-amber-700 dark:text-amber-300">
+            <ul className="list-disc pl-4 text-amber-800 dark:text-amber-300">
               {status.warnings.map((w, i) => (
                 <li key={i}>{w}</li>
               ))}

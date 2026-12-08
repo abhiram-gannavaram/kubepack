@@ -423,18 +423,31 @@ export function simulateCluster(params: {
 
   const compatibleResults = results.filter((r) => r.compatible);
   compatibleResults.sort((a, b) => {
-    if (a.costs.totalMonthlyUsd !== b.costs.totalMonthlyUsd) {
+    const aUnpriced = a.priceProvenance.status === 'unavailable' ? 1 : 0;
+    const bUnpriced = b.priceProvenance.status === 'unavailable' ? 1 : 0;
+    if (aUnpriced !== bUnpriced) {
+      return aUnpriced - bUnpriced;
+    }
+    if (aUnpriced === 0 && a.costs.totalMonthlyUsd !== b.costs.totalMonthlyUsd) {
       return a.costs.totalMonthlyUsd - b.costs.totalMonthlyUsd;
     }
     const aEff = (a.cpuUtilizationPct + a.memoryUtilizationPct) / 2;
     const bEff = (b.cpuUtilizationPct + b.memoryUtilizationPct) / 2;
-    return bEff - aEff;
+    if (aEff !== bEff) {
+      return bEff - aEff;
+    }
+    return a.nodeCount - b.nodeCount;
   });
 
-  const bestCost = compatibleResults[0]?.costs.totalMonthlyUsd ?? 0;
+  const bestPriced = compatibleResults.find((r) => r.priceProvenance.status !== 'unavailable');
+  const bestCost = bestPriced?.costs.totalMonthlyUsd ?? 0;
   for (const res of compatibleResults) {
-    res.deltaVsBestPct =
-      bestCost > 0 ? Math.round(((res.costs.totalMonthlyUsd - bestCost) / bestCost) * 100) : 0;
+    if (res.priceProvenance.status === 'unavailable') {
+      res.deltaVsBestPct = undefined;
+    } else {
+      res.deltaVsBestPct =
+        bestCost > 0 ? Math.round(((res.costs.totalMonthlyUsd - bestCost) / bestCost) * 100) : 0;
+    }
   }
 
   const incompatibleResults = results.filter((r) => !r.compatible);

@@ -7,8 +7,8 @@ interface WorkloadBuilderProps {
 }
 
 const QOS_BADGE_CLASSES = {
-  Guaranteed: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
-  Burstable: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+  Guaranteed: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30',
+  Burstable: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30',
   BestEffort: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
 };
 
@@ -60,7 +60,7 @@ export function WorkloadBuilder({ workloads, onChange }: WorkloadBuilderProps) {
         <button
           type="button"
           onClick={addWorkload}
-          className="inline-flex items-center gap-1 rounded-md bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 cursor-pointer min-h-[36px]"
+          className="inline-flex items-center gap-1 rounded-md bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-800 cursor-pointer min-h-[36px]"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           Add Workload
