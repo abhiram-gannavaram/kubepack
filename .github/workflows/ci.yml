@@ -5,8 +5,7 @@ on:
   push:
     branches: [main]
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -14,12 +13,15 @@ concurrency:
 
 jobs:
   verify:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -62,6 +64,9 @@ jobs:
 
       - name: Run engine unit & property tests (>=90% coverage)
         run: pnpm test
+
+      - name: Run build helper unit tests
+        run: node --test scripts/generate-csp-headers.test.mjs scripts/validate-kind-scheduling.test.mjs
 
       - name: Build static web app
         run: pnpm build

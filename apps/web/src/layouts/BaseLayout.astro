@@ -41,7 +41,7 @@ const canonicalUrl = `https://kubepack.abhiram.top${canonicalPath}`;
     <meta name="twitter:description" content={description} />
     <script src="/theme.js" is:inline></script>
     {jsonLd && (
-      <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+      <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />
     )}
   </head>
   <body class="min-h-screen flex flex-col bg-[var(--kp-bg)] text-[var(--kp-text)]">

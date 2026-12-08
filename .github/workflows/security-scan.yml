@@ -1,0 +1,83 @@
+name: Security Scan & OpenSSF Scorecard
+
+on:
+  schedule:
+    - cron: '0 4 * * 1' # Weekly Monday 04:00 UTC
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: security-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-and-secret-audit:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Dependency audit (pnpm + SHA256-verified OSV-Scanner)
+        run: |
+          pnpm audit --audit-level=high
+          tmpdir=$(mktemp -d)
+          curl -fsSL -o "$tmpdir/osv-scanner_linux_amd64" "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64"
+          curl -fsSL -o "$tmpdir/osv-scanner_SHA256SUMS" "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_SHA256SUMS"
+          (cd "$tmpdir" && grep "osv-scanner_linux_amd64$" osv-scanner_SHA256SUMS | sha256sum -c -)
+          chmod +x "$tmpdir/osv-scanner_linux_amd64"
+          "$tmpdir/osv-scanner_linux_amd64" scan source -L pnpm-lock.yaml -L data-pipeline/requirements.txt
+
+      - name: Secret scan (SHA256-verified Gitleaks across full history)
+        run: |
+          tmpdir=$(mktemp -d)
+          curl -fsSL -o "$tmpdir/gitleaks_8.30.1_linux_x64.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
+          curl -fsSL -o "$tmpdir/gitleaks_8.30.1_checksums.txt" "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt"
+          (cd "$tmpdir" && grep "gitleaks_8.30.1_linux_x64.tar.gz$" gitleaks_8.30.1_checksums.txt | sha256sum -c -)
+          tar -xzf "$tmpdir/gitleaks_8.30.1_linux_x64.tar.gz" -C "$tmpdir" gitleaks
+          "$tmpdir/gitleaks" detect --source . --redact --verbose
+
+  scorecard:
+    permissions:
+      security-events: write
+      id-token: write
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run OpenSSF Scorecard
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+
+      - name: Upload SARIF results to GitHub Security
+        uses: github/codeql-action/upload-sarif@38112626f97ac1fd7acf3df7ebca51f4677c1b38 # codeql-bundle-v2.27.6
+        with:
+          sarif_file: results.sarif

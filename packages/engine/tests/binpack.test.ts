@@ -286,4 +286,29 @@ describe('Bin-Packing Engine', () => {
       { numRuns: 60 },
     );
   });
+
+  it('rejects aggregate pod counts above the 10,000-pod client-side simulation safety cap', () => {
+    const overloaded: WorkloadSpec[] = [
+      {
+        id: 'w1',
+        name: 'batch-a',
+        kind: 'Deployment',
+        replicas: 6_000,
+        cpuRequestMillicores: 100,
+        memoryRequestMiB: 128,
+      },
+      {
+        id: 'w2',
+        name: 'batch-b',
+        kind: 'Deployment',
+        replicas: 4_001,
+        cpuRequestMillicores: 100,
+        memoryRequestMiB: 128,
+      },
+    ];
+    const packed = packPodsIntoNodes(overloaded, 4000, 16384, 110, 'bfd');
+    expect(packed.compatible).toBe(false);
+    expect(packed.nodes).toHaveLength(0);
+    expect(packed.incompatibilityReason).toContain('10,000-pod client-side simulation safety limit');
+  });
 });

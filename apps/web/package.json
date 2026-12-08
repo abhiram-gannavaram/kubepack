@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && node ../../scripts/generate-csp-headers.mjs",
     "preview": "astro preview",
     "typecheck": "astro check && tsc --noEmit",
     "test:e2e": "playwright test"

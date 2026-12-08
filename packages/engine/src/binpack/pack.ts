@@ -67,6 +67,8 @@ export function resolveEffectiveWorkloads(
   return resolved;
 }
 
+export const MAX_TOTAL_SIMULATED_PODS = 10_000;
+
 export function packPodsIntoNodes(
   workloads: WorkloadSpec[],
   schedulableCpu: number,
@@ -85,6 +87,18 @@ export function packPodsIntoNodes(
       compatible: false,
       incompatibilityReason:
         'Node has <= 0 schedulable CPU, RAM, or pod/VPC-IP slots after system & DaemonSet reservations.',
+      nodes: [],
+    };
+  }
+
+  let totalPods = 0;
+  for (const w of workloads) {
+    totalPods += Math.max(0, Math.min(10_000, Math.floor(w.replicas)));
+  }
+  if (totalPods > MAX_TOTAL_SIMULATED_PODS) {
+    return {
+      compatible: false,
+      incompatibilityReason: `Total pod count (${totalPods}) exceeds the ${MAX_TOTAL_SIMULATED_PODS.toLocaleString('en-US')}-pod client-side simulation safety limit.`,
       nodes: [],
     };
   }
