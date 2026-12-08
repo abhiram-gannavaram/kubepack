@@ -61,3 +61,17 @@ test('rewrites _headers with sorted CSP hashes and rejects any remaining unsafe-
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('collectInlineHashesFromHtml handles whitespace in closing tags and rejects unclosed tags', () => {
+  const res = collectInlineHashesFromHtml(
+    '<style>body{margin:0}</style >\n<script>console.log(1)</script\t\n>',
+    'spaced.html',
+  );
+  assert.equal(res.scriptHashes.size, 1);
+  assert.equal(res.styleHashes.size, 1);
+
+  assert.throws(
+    () => collectInlineHashesFromHtml('<script>console.log(1)', 'unclosed.html'),
+    /Unclosed <script> tag in unclosed\.html/,
+  );
+});
