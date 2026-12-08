@@ -66,8 +66,8 @@ jobs:
       - name: Build static web app
         run: pnpm build
 
-      - name: Install Playwright Chromium
-        run: pnpm --filter @kubepack/web exec playwright install chromium --with-deps
+      - name: Install Playwright browsers (Chromium & Firefox)
+        run: pnpm --filter @kubepack/web exec playwright install chromium firefox --with-deps
 
       - name: Run Playwright E2E & Zero-Upload Privacy Tests
         run: pnpm test:e2e
