@@ -11,7 +11,7 @@ const BOTTLENECK_BADGE: Record<InstanceSimulationResult['bottleneck'], string> =
   'ENI/Pod-Cap-Bound': 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
   'Memory-Bound': 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30',
   'CPU-Bound': 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
-  Balanced: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+  Balanced: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30',
 };
 
 export function InstanceTable({ results, selectedInstanceId, onSelect }: InstanceTableProps) {
@@ -31,7 +31,7 @@ export function InstanceTable({ results, selectedInstanceId, onSelect }: Instanc
           <button
             type="button"
             onClick={() => setShowIncompatible((v) => !v)}
-            className="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+            className="text-xs font-medium text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
           >
             {showIncompatible
               ? 'Hide incompatible VMs'
@@ -106,10 +106,18 @@ export function InstanceTable({ results, selectedInstanceId, onSelect }: Instanc
                     )}
                   </td>
                   <td className="px-2 py-2 text-right font-mono">
-                    {r.compatible ? `$${r.costs.computeMonthlyUsd.toFixed(0)}` : '—'}
+                    {!r.compatible
+                      ? '—'
+                      : r.priceProvenance.status === 'unavailable'
+                        ? 'Unpriced'
+                        : `$${r.costs.computeMonthlyUsd.toFixed(0)}`}
                   </td>
                   <td className="px-3 py-2 text-right font-mono font-semibold whitespace-nowrap">
-                    {r.compatible ? (
+                    {!r.compatible ? (
+                      '—'
+                    ) : r.priceProvenance.status === 'unavailable' ? (
+                      <span className="text-rose-700 dark:text-rose-300">N/A</span>
+                    ) : (
                       <>
                         ${r.costs.totalMonthlyUsd.toFixed(0)}
                         {r.deltaVsBestPct !== undefined && r.deltaVsBestPct > 0 && (
@@ -118,8 +126,6 @@ export function InstanceTable({ results, selectedInstanceId, onSelect }: Instanc
                           </span>
                         )}
                       </>
-                    ) : (
-                      '—'
                     )}
                   </td>
                 </tr>

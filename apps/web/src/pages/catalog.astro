@@ -58,7 +58,7 @@ function getAllocSummary(vm: (typeof catalog.instances)[number]) {
                 return (
                   <tr class="hover:bg-[var(--kp-surface-2)]/50">
                     <td class="px-3 py-2 font-mono font-semibold">
-                      <a href={`/${vm.cloud}/${vm.slug}`} class="text-sky-600 dark:text-sky-400 hover:underline">
+                      <a href={`/${vm.cloud}/${vm.slug}`} class="text-sky-700 dark:text-sky-400 hover:underline">
                         {vm.name}
                       </a>
                     </td>
@@ -72,7 +72,7 @@ function getAllocSummary(vm: (typeof catalog.instances)[number]) {
                     <td class="px-3 py-2 text-right">
                       <a
                         href={`/?cloud=${vm.cloud}&instance=${vm.slug}`}
-                        class="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline"
+                        class="text-xs font-medium text-sky-700 dark:text-sky-400 hover:underline"
                       >
                         Simulate &rarr;
                       </a>

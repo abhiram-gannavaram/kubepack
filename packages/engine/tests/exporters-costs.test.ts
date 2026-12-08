@@ -99,6 +99,20 @@ describe('Hidden Costs & VPC Endpoint Savings', () => {
     );
     expect(missing.provenance.status).toBe('unavailable');
     expect(missing.costs.computeMonthlyUsd).toBe(0);
+
+    // Ensure unavailable/unpriced VMs never rank #1 ahead of priced VMs in cluster simulation
+    const ranked = simulateCluster({
+      instances: [zeroVm, vm],
+      workloads: WORKLOAD_PRESETS[0]!.workloads,
+      daemonSets: defaultDaemonSets,
+      clusterConfig: DEFAULT_CLUSTER_CONFIG,
+      hiddenCostConfig: DEFAULT_HIDDEN_COST_CONFIG,
+      pricingByCloud: catalog.cloudPricingDefaults,
+      regionsByCloud: catalog.regions,
+    });
+    expect(ranked[0]!.instance.id).toBe(vm.id);
+    expect(ranked[1]!.priceProvenance.status).toBe('unavailable');
+    expect(ranked[1]!.deltaVsBestPct).toBeUndefined();
   });
 });
 
