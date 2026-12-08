@@ -1,0 +1,142 @@
+name: Production Smoke Monitor
+
+on:
+  schedule:
+    - cron: '0 6 * * *' # Daily 06:00 UTC on GitHub-hosted runner (free on public repos)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prod-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Verify live HTTPS, redirect, security headers, critical routes & catalog
+        run: |
+          set -euo pipefail
+          BASE="https://kubepack.abhiram.top"
+
+          # Verify HTTP -> HTTPS 301 redirect
+          code=$(curl -s -o /dev/null -w "%{http_code}" http://kubepack.abhiram.top)
+          [ "$code" = "301" ] || [ "$code" = "308" ]
+
+          # Verify critical routes
+          for route in "/" "/catalog/" "/aws/m7g-xlarge/" "/formulas/" "/privacy/" "/robots.txt" "/sitemap-index.xml" "/favicon.svg" "/favicon.ico"; do
+            status=$(curl -s -o /dev/null -w "%{http_code}" "${BASE}${route}")
+            echo "GET ${route} -> ${status}"
+            [ "$status" = "200" ]
+          done
+
+          # Verify 404 route returns 404
+          not_found=$(curl -s -o /dev/null -w "%{http_code}" "${BASE}/kubepack-missing-route-check")
+          echo "GET /404-check -> ${not_found}"
+          [ "$not_found" = "404" ]
+
+          # Verify zero RUM beacon & critical security headers
+          headers=$(curl -sSI "$BASE/")
+          echo "$headers" | grep -qi "content-security-policy:"
+          echo "$headers" | grep -qi "strict-transport-security:"
+          echo "$headers" | grep -qi "x-content-type-options: nosniff"
+          if curl -sS -H "Accept: text/html" -A "Mozilla/5.0" "$BASE/" | grep -q "cloudflareinsights"; then
+            echo "ERROR: Unexpected Cloudflare beacon injected on kubepack.abhiram.top"
+            exit 1
+          fi
+
+          # Verify live pricing catalog schema & non-zero baseline entries
+          curl -fsSL "$BASE/data/v1/catalog.json" > /tmp/live-catalog.json
+          node -e '
+            const fs = require("fs");
+            const data = JSON.parse(fs.readFileSync("/tmp/live-catalog.json", "utf8"));
+            if (!Array.isArray(data.instances) || data.instances.length < 70) {
+              throw new Error("Unexpected live catalog instance count");
+            }
+            console.log("Verified live catalog:", data.instances.length, "instances, updatedAt:", data.updatedAt);
+          '
+
+      - name: Run Playwright browser simulation & zero-upload check against production
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @kubepack/web exec playwright install chromium --with-deps
+          node -e '
+            const { createRequire } = require("node:module");
+            const req = createRequire(process.cwd() + "/apps/web/package.json");
+            const { chromium } = req("@playwright/test");
+            (async () => {
+              const browser = await chromium.launch({ headless: true });
+              const page = await browser.newPage();
+              const errors = [];
+              const postLoadReqs = [];
+              page.on("pageerror", (e) => errors.push(e.message));
+              await page.goto("https://kubepack.abhiram.top/", { waitUntil: "networkidle" });
+              await page.locator("[data-hydrated=\"true\"]").waitFor({ state: "attached", timeout: 15000 });
+              const hasSimSeq = await page.evaluate(() => {
+                const root = document.querySelector("[data-hydrated=\"true\"]");
+                return root !== null && root.hasAttribute("data-sim-seq");
+              });
+              if (hasSimSeq) {
+                await page.waitForFunction(() => {
+                  const root = document.querySelector("[data-hydrated=\"true\"]");
+                  return Number(root?.getAttribute("data-sim-seq") ?? "0") >= 1;
+                }, null, { timeout: 15000 });
+              }
+              const waitForSimUpdate = async (action) => {
+                const prevSeq = await page.evaluate(() => {
+                  const root = document.querySelector("[data-hydrated=\"true\"]");
+                  return root?.getAttribute("data-sim-seq") ?? null;
+                });
+                await action();
+                if (prevSeq !== null) {
+                  await page.waitForFunction((prev) => {
+                    const root = document.querySelector("[data-hydrated=\"true\"]");
+                    return Number(root?.getAttribute("data-sim-seq") ?? "0") > Number(prev);
+                  }, prevSeq, { timeout: 15000 });
+                }
+              };
+              const waitForTestIdText = async (testId, expected) => {
+                try {
+                  await page.waitForFunction(
+                    ([id, exp]) => {
+                      const el = document.querySelector(`[data-testid="${id}"]`);
+                      return Boolean(el && el.textContent && el.textContent.trim().includes(exp));
+                    },
+                    [testId, expected],
+                    { timeout: 15000 },
+                  );
+                } catch {
+                  const actual = await page.getByTestId(testId).innerText().catch(() => "<missing>");
+                  throw new Error(`Timed out waiting for ${testId} to include "${expected}", got "${actual}"`);
+                }
+              };
+              page.on("request", (req) => postLoadReqs.push(req.url()));
+              await waitForSimUpdate(() => page.getByLabel("Workload preset").selectOption("eks-eni-trap"));
+              await waitForTestIdText("kpi-max-pods", "17");
+              await waitForTestIdText("kpi-node-count", "8×");
+              await waitForSimUpdate(() => page.getByLabel("AWS VPC CNI mode").selectOption("prefix-delegation"));
+              await waitForTestIdText("kpi-max-pods", "110");
+              await waitForTestIdText("kpi-node-count", "4×");
+              await browser.close();
+              if (errors.length > 0 || postLoadReqs.length > 0) {
+                throw new Error(JSON.stringify({ errors, postLoadReqs }));
+              }
+              console.log("PASS: Live production simulation & 0-outbound-request smoke check");
+            })();
+          '

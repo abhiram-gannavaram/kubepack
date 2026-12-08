@@ -58,7 +58,12 @@ test.describe('KubePack Production E2E, Privacy & Accessibility Verification', (
     page.on('pageerror', (err) => errors.push(err.message));
 
     await page.goto('/');
-    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+    const root = page.locator('[data-hydrated="true"]');
+    await expect(root).toBeVisible();
+    await expect
+      .poll(async () => Number((await root.getAttribute('data-sim-seq')) ?? '0'))
+      .toBeGreaterThanOrEqual(1);
+    const seqAfterMount = Number((await root.getAttribute('data-sim-seq')) ?? '0');
 
     // Select the EKS ENI IP Exhaustion Trap preset
     await page.getByLabel('Workload preset').selectOption('eks-eni-trap');
@@ -68,6 +73,10 @@ test.describe('KubePack Production E2E, Privacy & Accessibility Verification', (
     await expect(page.getByTestId('kpi-max-pods')).toHaveText('17');
     await expect(page.getByTestId('kpi-node-count')).toHaveText('8×');
     await expect(page.getByTestId('price-provenance-badge')).toHaveText('verified');
+    await expect
+      .poll(async () => Number((await root.getAttribute('data-sim-seq')) ?? '0'))
+      .toBeGreaterThan(seqAfterMount);
+    const seqAfterPreset = Number((await root.getAttribute('data-sim-seq')) ?? '0');
 
     // Toggle AWS VPC CNI Mode to Prefix Delegation
     await page.getByLabel('AWS VPC CNI mode').selectOption('prefix-delegation');
@@ -75,6 +84,9 @@ test.describe('KubePack Production E2E, Privacy & Accessibility Verification', (
     // Verify max pods increases, node count drops, and Prefix Delegation RAM + fragmentation warnings appear
     await expect(page.getByTestId('kpi-max-pods')).toHaveText('110');
     await expect(page.getByTestId('kpi-node-count')).toHaveText('4×');
+    await expect
+      .poll(async () => Number((await root.getAttribute('data-sim-seq')) ?? '0'))
+      .toBeGreaterThan(seqAfterPreset);
     await expect(page.locator('[data-warning-code="PREFIX_DELEGATION_RAM_TAX"]')).toBeVisible();
     await expect(page.locator('[data-warning-code="PREFIX_FRAGMENTATION_RISK"]')).toBeVisible();
 

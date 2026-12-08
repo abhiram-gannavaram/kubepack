@@ -155,6 +155,7 @@ export function Workbench({ catalog }: WorkbenchProps) {
     }
   }, [catalog.instances, catalog.regions, initialDaemonSets]);
 
+  const [completedSimSeq, setCompletedSimSeq] = useState(0);
   const workerRef = useRef<Worker | null>(null);
   const reqIdRef = useRef(0);
   const yamlWorkerRef = useRef<Worker | null>(null);
@@ -174,6 +175,7 @@ export function Workbench({ catalog }: WorkbenchProps) {
         w.onmessage = (event: MessageEvent<SimulationWorkerResponse>) => {
           if (event.data.requestId === reqIdRef.current) {
             setResults(event.data.results);
+            setCompletedSimSeq(event.data.requestId);
           }
         };
         workerRef.current = w;
@@ -295,6 +297,7 @@ export function Workbench({ catalog }: WorkbenchProps) {
           regionsByCloud: catalog.regions,
         }),
       );
+      queueMicrotask(() => setCompletedSimSeq(reqId));
     }
   }, [
     catalog.instances,
@@ -306,6 +309,12 @@ export function Workbench({ catalog }: WorkbenchProps) {
     hiddenCost,
   ]);
 
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    queueMicrotask(() => setNowMs(Date.now()));
+  }, []);
+
   const selectedResult = useMemo(() => {
     return (
       results.find((r) => r.instance.id === selectedInstanceId) ??
@@ -313,6 +322,21 @@ export function Workbench({ catalog }: WorkbenchProps) {
       results[0]!
     );
   }, [results, selectedInstanceId]);
+
+  const priceAgeDays = useMemo(() => {
+    if (nowMs === null) return 0;
+    const rawDate = selectedResult?.priceProvenance.updatedAt;
+    if (!rawDate) return null;
+    const parsedMs = Date.parse(rawDate);
+    if (!Number.isFinite(parsedMs)) return null;
+    return Math.max(0, Math.floor((nowMs - parsedMs) / 86_400_000));
+  }, [nowMs, selectedResult?.priceProvenance.updatedAt]);
+
+  const isPriceStale =
+    nowMs !== null &&
+    selectedResult?.priceProvenance.status !== 'manual' &&
+    selectedResult?.priceProvenance.status !== 'unavailable' &&
+    (priceAgeDays === null || priceAgeDays > 30);
 
   const regionOptions = catalog.regions[clusterConfig.cloud] ?? [];
   const hasAnyHpa = workloads.some(
@@ -356,6 +380,7 @@ export function Workbench({ catalog }: WorkbenchProps) {
   return (
     <div
       data-hydrated={isHydrated ? 'true' : 'false'}
+      data-sim-seq={completedSimSeq}
       className="mx-auto max-w-7xl px-4 py-6 space-y-5"
     >
       <section className="rounded-xl border border-[var(--kp-border)] bg-[var(--kp-surface)] p-4 space-y-4">
@@ -818,6 +843,14 @@ export function Workbench({ catalog }: WorkbenchProps) {
                 </div>
                 <span className="truncate max-w-md" title={selectedResult.priceProvenance.source}>
                   {selectedResult.priceProvenance.source} &bull; {selectedResult.priceProvenance.updatedAt.slice(0, 10)}
+                  {isPriceStale && (
+                    <span
+                      data-testid="price-stale-badge"
+                      className="ml-2 inline-flex rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:text-amber-300"
+                    >
+                      Stale (&gt;30d)
+                    </span>
+                  )}
                 </span>
               </div>
 

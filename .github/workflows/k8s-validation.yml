@@ -1,0 +1,65 @@
+name: Kubernetes kind Scheduling Validation
+
+on:
+  pull_request:
+    paths:
+      - 'packages/engine/**'
+      - 'scripts/validate-kind-scheduling.mjs'
+      - 'scripts/validate-kind-scheduling.test.mjs'
+      - '.github/workflows/k8s-validation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/engine/**'
+      - 'scripts/validate-kind-scheduling.mjs'
+      - 'scripts/validate-kind-scheduling.test.mjs'
+      - '.github/workflows/k8s-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: k8s-kind-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kind-scheduler-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies & build engine
+        run: pnpm install --frozen-lockfile && pnpm --filter @kubepack/engine build
+
+      - name: Run kind validation script unit tests
+        run: node --test scripts/validate-kind-scheduling.test.mjs
+
+      - name: Install verified kind v0.33.0 CLI
+        run: |
+          curl -fsSL -o /tmp/kind https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+          echo "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  /tmp/kind" | sha256sum -c -
+          chmod +x /tmp/kind
+          sudo mv /tmp/kind /usr/local/bin/kind
+
+      - name: Create ephemeral single-node kind cluster
+        run: kind create cluster --name kubepack-audit --wait 120s
+
+      - name: Compare @kubepack/engine against real kube-scheduler
+        run: node scripts/validate-kind-scheduling.mjs
+
+      - name: Delete ephemeral kind cluster
+        if: always()
+        run: kind delete cluster --name kubepack-audit || true
