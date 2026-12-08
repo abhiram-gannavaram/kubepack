@@ -88,11 +88,51 @@ jobs:
               page.on("pageerror", (e) => errors.push(e.message));
               await page.goto("https://kubepack.abhiram.top/", { waitUntil: "networkidle" });
               await page.locator("[data-hydrated=\"true\"]").waitFor({ state: "attached", timeout: 15000 });
+              const hasSimSeq = await page.evaluate(() => {
+                const root = document.querySelector("[data-hydrated=\"true\"]");
+                return root !== null && root.hasAttribute("data-sim-seq");
+              });
+              if (hasSimSeq) {
+                await page.waitForFunction(() => {
+                  const root = document.querySelector("[data-hydrated=\"true\"]");
+                  return Number(root?.getAttribute("data-sim-seq") ?? "0") >= 1;
+                }, null, { timeout: 15000 });
+              }
+              const waitForSimUpdate = async (action) => {
+                const prevSeq = await page.evaluate(() => {
+                  const root = document.querySelector("[data-hydrated=\"true\"]");
+                  return root?.getAttribute("data-sim-seq") ?? null;
+                });
+                await action();
+                if (prevSeq !== null) {
+                  await page.waitForFunction((prev) => {
+                    const root = document.querySelector("[data-hydrated=\"true\"]");
+                    return Number(root?.getAttribute("data-sim-seq") ?? "0") > Number(prev);
+                  }, prevSeq, { timeout: 15000 });
+                }
+              };
+              const waitForTestIdText = async (testId, expected) => {
+                try {
+                  await page.waitForFunction(
+                    ([id, exp]) => {
+                      const el = document.querySelector(`[data-testid="${id}"]`);
+                      return Boolean(el && el.textContent && el.textContent.trim().includes(exp));
+                    },
+                    [testId, expected],
+                    { timeout: 15000 },
+                  );
+                } catch {
+                  const actual = await page.getByTestId(testId).innerText().catch(() => "<missing>");
+                  throw new Error(`Timed out waiting for ${testId} to include "${expected}", got "${actual}"`);
+                }
+              };
               page.on("request", (req) => postLoadReqs.push(req.url()));
-              await page.getByLabel("Workload preset").selectOption("eks-eni-trap");
-              await page.getByLabel("AWS VPC CNI mode").selectOption("prefix-delegation");
-              const maxPods = await page.getByTestId("kpi-max-pods").innerText();
-              if (!maxPods.includes("110")) throw new Error("Expected maxPods=110, got " + maxPods);
+              await waitForSimUpdate(() => page.getByLabel("Workload preset").selectOption("eks-eni-trap"));
+              await waitForTestIdText("kpi-max-pods", "17");
+              await waitForTestIdText("kpi-node-count", "8×");
+              await waitForSimUpdate(() => page.getByLabel("AWS VPC CNI mode").selectOption("prefix-delegation"));
+              await waitForTestIdText("kpi-max-pods", "110");
+              await waitForTestIdText("kpi-node-count", "4×");
               await browser.close();
               if (errors.length > 0 || postLoadReqs.length > 0) {
                 throw new Error(JSON.stringify({ errors, postLoadReqs }));

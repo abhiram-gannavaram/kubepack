@@ -154,6 +154,7 @@ export function Workbench({ catalog }: WorkbenchProps) {
     }
   }, [catalog.instances, catalog.regions, initialDaemonSets]);
 
+  const [completedSimSeq, setCompletedSimSeq] = useState(0);
   const workerRef = useRef<Worker | null>(null);
   const reqIdRef = useRef(0);
   const yamlWorkerRef = useRef<Worker | null>(null);
@@ -173,6 +174,7 @@ export function Workbench({ catalog }: WorkbenchProps) {
         w.onmessage = (event: MessageEvent<SimulationWorkerResponse>) => {
           if (event.data.requestId === reqIdRef.current) {
             setResults(event.data.results);
+            setCompletedSimSeq(event.data.requestId);
           }
         };
         workerRef.current = w;
@@ -294,6 +296,7 @@ export function Workbench({ catalog }: WorkbenchProps) {
           regionsByCloud: catalog.regions,
         }),
       );
+      queueMicrotask(() => setCompletedSimSeq(reqId));
     }
   }, [
     catalog.instances,
@@ -376,6 +379,7 @@ export function Workbench({ catalog }: WorkbenchProps) {
   return (
     <div
       data-hydrated={isHydrated ? 'true' : 'false'}
+      data-sim-seq={completedSimSeq}
       className="mx-auto max-w-7xl px-4 py-6 space-y-5"
     >
       <section className="rounded-xl border border-[var(--kp-border)] bg-[var(--kp-surface)] p-4 space-y-4">

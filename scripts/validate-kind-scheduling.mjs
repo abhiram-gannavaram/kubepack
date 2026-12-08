@@ -7,6 +7,7 @@
  * Does NOT claim kind reproduces cloud-specific AWS VPC CNI, GKE, or AKS reservations.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { packPodsIntoNodes, parseCpuToMillicores, parseMemoryToMiB } from '../packages/engine/dist/index.js';
 
 function kubectl(args, stdinText) {
@@ -48,25 +49,51 @@ function getSingleNodeCapacityAndUsed() {
   };
 }
 
-function waitForDeploymentSettled(ns, name, timeoutMs = 45_000) {
+export function evaluateDeploymentPods(pods, expectedReplicas) {
+  const activePods = pods.filter((p) => !p.metadata?.deletionTimestamp);
+  if (activePods.length !== expectedReplicas) {
+    return null;
+  }
+
+  const settled = activePods.every((p) => {
+    if (p.spec?.nodeName) return true;
+    const cond = (p.status?.conditions ?? []).find((c) => c.type === 'PodScheduled');
+    return cond?.status === 'False' && cond?.reason === 'Unschedulable';
+  });
+  if (!settled) {
+    return null;
+  }
+
+  const scheduled = activePods.filter((p) => Boolean(p.spec?.nodeName)).length;
+  const pendingUnschedulable = activePods.length - scheduled;
+  return { scheduled, pendingUnschedulable };
+}
+
+function waitForDeploymentSettled(ns, name, expectedReplicas, timeoutMs = 45_000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     const pods = JSON.parse(kubectl(['get', 'pods', '-n', ns, '-l', `app=${name}`, '-o', 'json'])).items;
-    if (pods.length > 0) {
-      const settled = pods.every((p) => {
-        if (p.spec?.nodeName) return true;
-        const cond = (p.status?.conditions ?? []).find((c) => c.type === 'PodScheduled');
-        return cond?.status === 'False' && cond?.reason === 'Unschedulable';
-      });
-      if (settled) {
-        const scheduled = pods.filter((p) => Boolean(p.spec?.nodeName)).length;
-        const pendingUnschedulable = pods.length - scheduled;
-        return { scheduled, pendingUnschedulable };
-      }
+    const decision = evaluateDeploymentPods(pods, expectedReplicas);
+    if (decision) {
+      return decision;
     }
     spawnSync('sleep', ['1']);
   }
-  throw new Error(`Timed out waiting for deployment ${name} scheduler decisions`);
+  throw new Error(
+    `Timed out waiting for deployment ${name} scheduler decisions (expectedReplicas=${expectedReplicas})`,
+  );
+}
+
+function waitForDeploymentPodsGone(ns, name, timeoutMs = 30_000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const pods = JSON.parse(kubectl(['get', 'pods', '-n', ns, '-l', `app=${name}`, '-o', 'json'])).items;
+    if (pods.length === 0) {
+      return;
+    }
+    spawnSync('sleep', ['1']);
+  }
+  throw new Error(`Timed out waiting for deleted deployment ${name} pods to terminate`);
 }
 
 function runScenario(ns, name, replicas, cpuReq, memReq, cap) {
@@ -97,7 +124,7 @@ spec:
               memory: ${memReq}
 `;
   kubectl(['apply', '-f', '-'], manifest);
-  const k8sActual = waitForDeploymentSettled(ns, name);
+  const k8sActual = waitForDeploymentSettled(ns, name, replicas);
 
   const engineReqCpu = parseCpuToMillicores(cpuReq);
   const engineReqMem = parseMemoryToMiB(memReq);
@@ -133,6 +160,7 @@ spec:
   );
 
   kubectl(['delete', 'deployment', name, '-n', ns, '--wait=true']);
+  waitForDeploymentPodsGone(ns, name);
 
   if (sim.compatible) {
     if (k8sActual.scheduled !== engineSingleNodeCapable) {
@@ -173,4 +201,6 @@ function main() {
   }
 }
 
-main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}

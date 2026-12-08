@@ -5,12 +5,14 @@ on:
     paths:
       - 'packages/engine/**'
       - 'scripts/validate-kind-scheduling.mjs'
+      - 'scripts/validate-kind-scheduling.test.mjs'
       - '.github/workflows/k8s-validation.yml'
   push:
     branches: [main]
     paths:
       - 'packages/engine/**'
       - 'scripts/validate-kind-scheduling.mjs'
+      - 'scripts/validate-kind-scheduling.test.mjs'
       - '.github/workflows/k8s-validation.yml'
   workflow_dispatch:
 
@@ -41,6 +43,9 @@ jobs:
 
       - name: Install dependencies & build engine
         run: pnpm install --frozen-lockfile && pnpm --filter @kubepack/engine build
+
+      - name: Run kind validation script unit tests
+        run: node --test scripts/validate-kind-scheduling.test.mjs
 
       - name: Install verified kind v0.33.0 CLI
         run: |
