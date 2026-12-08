@@ -1,3 +1,8 @@
+import {
+  formatHourlyPrice,
+  formatMonthlyCompute,
+  formatMonthlyTotal,
+} from '../costs/calculator.js';
 import type { ClusterConfig, HiddenCostConfig, InstanceSimulationResult } from '../types.js';
 
 export function exportMarkdownReport(
@@ -10,21 +15,33 @@ export function exportMarkdownReport(
   const rows = topCompatible
     .map((r) => {
       const marker = r.instance.id === selectedResult.instance.id ? '**Selected**' : '';
-      return `| \`${r.instance.name}\` ${marker} | ${r.instance.arch} | ${r.nodeCount} | ${r.allocatable.maxPods} | ${r.cpuUtilizationPct}% / ${r.memoryUtilizationPct}% | ${r.bottleneck} | $${r.costs.computeMonthlyUsd.toFixed(0)} | $${r.costs.totalMonthlyUsd.toFixed(0)} |`;
+      const computeCell = formatMonthlyCompute(
+        r.costs.computeMonthlyUsd,
+        r.priceProvenance.status,
+        0,
+      );
+      const totalCell = formatMonthlyTotal(r.costs.totalMonthlyUsd, r.priceProvenance.status, 0);
+      return `| \`${r.instance.name}\` ${marker} | ${r.instance.arch} | ${r.nodeCount} | ${r.allocatable.maxPods} | ${r.cpuUtilizationPct}% / ${r.memoryUtilizationPct}% | ${r.bottleneck} | ${computeCell} | ${totalCell} |`;
     })
     .join('\n');
 
   const prov = selectedResult.priceProvenance;
+  const hourlySummary = formatHourlyPrice(prov.effectiveHourlyUsd, prov.status, prov.currency);
+  const monthlySummaryLine = !selectedResult.compatible
+    ? `- **Estimated Monthly Cost:** **N/A** (Incompatible instance)`
+    : prov.status === 'unavailable'
+      ? `- **Estimated Monthly Cost:** **N/A** (Compute pricing unavailable; non-compute infra $${selectedResult.costs.hiddenTotalMonthlyUsd.toFixed(2)}/mo = fixed infra $${selectedResult.costs.publishedRatesTotalUsd.toFixed(2)} + estimated usage $${selectedResult.costs.estimatedUsageTotalUsd.toFixed(2)})`
+      : `- **Estimated Monthly Cost:** **$${selectedResult.costs.totalMonthlyUsd.toFixed(2)}/mo** (Published rates $${selectedResult.costs.publishedRatesTotalUsd.toFixed(2)} + Estimated usage $${selectedResult.costs.estimatedUsageTotalUsd.toFixed(2)})`;
 
   const lines = [
     `### KubePack Sizing & Cloud Cost Estimate (${clusterConfig.cloud.toUpperCase()} / ${prov.region})`,
     '',
     `- **Selected Instance:** \`${selectedResult.instance.name}\` × **${selectedResult.nodeCount} nodes** (${prov.pricingModel}, ${clusterConfig.strategy.toUpperCase()} packing, ${hiddenConfig.operatingHoursPerMonth} hrs/mo)`,
-    `- **Pricing Provenance:** ${prov.status.toUpperCase()} (${prov.currency}, $${prov.effectiveHourlyUsd.toFixed(4)}/hr, ${prov.source}, updated ${prov.updatedAt})`,
+    `- **Pricing Provenance:** ${prov.status.toUpperCase()} (${hourlySummary}, ${prov.source}, updated ${prov.updatedAt})`,
     `- **Schedulable Per Node:** ${selectedResult.schedulableCpuMillicores}m CPU, ${selectedResult.schedulableMemoryMiB} MiB RAM, ${selectedResult.schedulablePodSlots} kubelet pod slots / ${selectedResult.schedulableVpcIpSlots} VPC IP slots`,
     `- **Cluster Utilization:** ${selectedResult.cpuUtilizationPct}% CPU | ${selectedResult.memoryUtilizationPct}% RAM | ${selectedResult.podUtilizationPct}% Pod Slots (${selectedResult.bottleneck})`,
     `- **Subnet Sizing:** Minimum \`${selectedResult.cidr.recommendedCidr}\` (${selectedResult.cidr.requiredPrivateIps} IPs incl. ${selectedResult.cidr.warmBufferIps} warm buffer)`,
-    `- **Estimated Monthly Cost:** **$${selectedResult.costs.totalMonthlyUsd.toFixed(2)}/mo** (Published rates $${selectedResult.costs.publishedRatesTotalUsd.toFixed(2)} + Estimated usage $${selectedResult.costs.estimatedUsageTotalUsd.toFixed(2)})`,
+    monthlySummaryLine,
   ];
 
   if (selectedResult.costs.natEndpointSavingsUsd > 0) {

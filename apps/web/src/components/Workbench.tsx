@@ -6,6 +6,7 @@ import {
   WORKLOAD_PRESETS,
   decodeShareState,
   encodeShareState,
+  formatHourlyPrice,
   parseKubernetesYaml,
   simulateCluster,
   type CatalogData,
@@ -34,8 +35,8 @@ interface WorkbenchProps {
 type InputTab = 'builder' | 'yaml' | 'daemonsets' | 'hidden-costs';
 
 const PROVENANCE_STYLES = {
-  verified: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  estimated: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  verified: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300',
+  estimated: 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300',
   manual: 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300',
   unavailable: 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300',
 };
@@ -419,7 +420,7 @@ export function Workbench({ catalog }: WorkbenchProps) {
             <button
               type="button"
               onClick={openExportWithFreshShareUrl}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-700 cursor-pointer min-h-[38px]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-800 cursor-pointer min-h-[38px]"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Export / Share
@@ -747,6 +748,7 @@ export function Workbench({ catalog }: WorkbenchProps) {
               config={hiddenCost}
               customHourlyPriceUsd={clusterConfig.customHourlyPriceUsd}
               costs={selectedResult?.costs}
+              priceUnavailable={selectedResult?.priceProvenance.status === 'unavailable'}
               onChange={setHiddenCost}
               onCustomHourlyChange={(val) =>
                 setClusterConfig((prev) => ({ ...prev, customHourlyPriceUsd: val }))
@@ -765,14 +767,17 @@ export function Workbench({ catalog }: WorkbenchProps) {
                     Est. Monthly Total
                   </span>
                   <p data-testid="kpi-total-cost" className="mt-1 font-mono text-xl font-bold text-[var(--kp-text)]">
-                    {selectedResult.compatible
-                      ? `$${selectedResult.costs.totalMonthlyUsd.toFixed(0)}`
-                      : 'N/A'}
+                    {!selectedResult.compatible ||
+                    selectedResult.priceProvenance.status === 'unavailable'
+                      ? 'N/A'
+                      : `$${selectedResult.costs.totalMonthlyUsd.toFixed(0)}`}
                   </p>
                   <p className="text-[11px] text-[var(--kp-muted)] font-mono">
-                    {selectedResult.compatible
-                      ? `$${selectedResult.costs.computeMonthlyUsd.toFixed(0)} VM + $${selectedResult.costs.hiddenTotalMonthlyUsd.toFixed(0)} infra`
-                      : 'Incompatible'}
+                    {!selectedResult.compatible
+                      ? 'Incompatible'
+                      : selectedResult.priceProvenance.status === 'unavailable'
+                        ? `Unpriced VM (+$${selectedResult.costs.hiddenTotalMonthlyUsd.toFixed(0)} infra)`
+                        : `$${selectedResult.costs.computeMonthlyUsd.toFixed(0)} VM + $${selectedResult.costs.hiddenTotalMonthlyUsd.toFixed(0)} infra`}
                   </p>
                 </div>
 
@@ -825,8 +830,11 @@ export function Workbench({ catalog }: WorkbenchProps) {
                     {selectedResult.priceProvenance.status}
                   </span>
                   <span className="font-mono text-[var(--kp-text)]">
-                    {selectedResult.priceProvenance.currency} $
-                    {selectedResult.priceProvenance.effectiveHourlyUsd.toFixed(4)}/hr
+                    {formatHourlyPrice(
+                      selectedResult.priceProvenance.effectiveHourlyUsd,
+                      selectedResult.priceProvenance.status,
+                      selectedResult.priceProvenance.currency,
+                    )}
                   </span>
                   <span>
                     ({selectedResult.priceProvenance.pricingModel} &bull;{' '}
@@ -888,7 +896,7 @@ export function Workbench({ catalog }: WorkbenchProps) {
                 <button
                   type="button"
                   onClick={openExportWithFreshShareUrl}
-                  className="inline-flex items-center gap-1.5 font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 font-semibold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
                 >
                   <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                   Copy Terraform / Karpenter / PR Table

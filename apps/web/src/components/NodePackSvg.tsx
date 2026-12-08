@@ -84,7 +84,7 @@ export function NodePackSvg({ result }: NodePackSvgProps) {
             onClick={() => setDimension('memory')}
             className={`rounded-md px-2.5 py-1 font-medium cursor-pointer ${
               dimension === 'memory'
-                ? 'bg-sky-600 text-white'
+                ? 'bg-sky-700 text-white'
                 : 'text-[var(--kp-muted)] hover:text-[var(--kp-text)]'
             }`}
           >
@@ -95,7 +95,7 @@ export function NodePackSvg({ result }: NodePackSvgProps) {
             onClick={() => setDimension('cpu')}
             className={`rounded-md px-2.5 py-1 font-medium cursor-pointer ${
               dimension === 'cpu'
-                ? 'bg-sky-600 text-white'
+                ? 'bg-sky-700 text-white'
                 : 'text-[var(--kp-muted)] hover:text-[var(--kp-text)]'
             }`}
           >
@@ -232,7 +232,7 @@ export function NodePackSvg({ result }: NodePackSvgProps) {
         <button
           type="button"
           onClick={() => setShowAllNodes((v) => !v)}
-          className="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+          className="text-xs font-medium text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
         >
           {showAllNodes
             ? 'Show first 12 nodes'
