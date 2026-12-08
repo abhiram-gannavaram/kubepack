@@ -1,10 +1,11 @@
-# KubePack (`v0.1.0` Public Beta)
+# KubePack (`v0.1.1`)
 
 **Simulate Kubernetes bin-packing, ENI/IP pod ceilings, QoS risks, and hidden cloud costs — 100% offline in your browser.**
 
 - **Live Website:** [https://kubepack.abhiram.top](https://kubepack.abhiram.top)
 - **Repository:** [https://github.com/abhiram-gannavaram/kubepack](https://github.com/abhiram-gannavaram/kubepack)
-- **Release:** [v0.1.0 (Public Beta)](https://github.com/abhiram-gannavaram/kubepack/releases/tag/v0.1.0)
+- **Release:** [v0.1.1](https://github.com/abhiram-gannavaram/kubepack/releases/tag/v0.1.1) (Previous: [v0.1.0](https://github.com/abhiram-gannavaram/kubepack/releases/tag/v0.1.0))
+- **Status:** **Maintenance Mode** (feature scope frozen; critical bug fixes, security patches, and weekly pricing catalog refreshes only)
 - **License:** [Apache-2.0](./LICENSE)
 
 ---
@@ -46,7 +47,7 @@ KubePack gives Kubernetes administrators, DevOps engineers, platform engineers, 
 - **Planning Simulator Only (Not `kube-scheduler`):** FFD/BFD packing approximates CPU, memory, and pod/ENI slots; it does **not** simulate multi-node `kube-scheduler` scoring plugins, `nodeAffinity`, `podAffinity`/`podAntiAffinity`, `topologySpreadConstraints`, taints/tolerations, GPUs, or PVC zone binding (detected constraints raise explicit warnings in the UI).
 - **Pricing Estimates:** Reference regions (`us-east-1` AWS, `eastus` Azure) reflect normalized public bulk API rates; secondary regions and unrefreshed GCP reference rates are marked `estimated` unless refreshed with `GCP_BILLING_API_KEY` or overridden manually. Spot values reflect user-configurable discount percentages rather than live Spot market bids.
 - **Generated Infrastructure Configurations:** Exported Terraform HCL (`terraform validate` verified for starter templates) and Karpenter v1 YAML (`NodePool` & `EC2NodeClass` validated against upstream CRDs) are **illustrative starter templates** and require full review, AMI version pinning, and VPC/IAM configuration before deployment.
-- **OpenTofu Compatibility:** OpenTofu (`tofu`) compatibility remains unverified unless validated with `tofu validate` locally (exports were validated with HashiCorp `terraform v1.15.1`).
+- **OpenTofu & Terraform Validation:** Starter templates are validated by `scripts/validate-exporters.mjs` against both HashiCorp Terraform and OpenTofu, as well as upstream Karpenter v1 CRDs; cluster/VPC/IAM customization is still required before production apply.
 
 ## Local Development
 
@@ -70,6 +71,20 @@ pnpm build
 # Run Playwright E2E + Zero-Outbound-Network privacy tests
 pnpm test:e2e
 ```
+
+## CI, Verification & Production Operations
+
+- **Main CI (`ci.yml`):** Runs `pnpm audit`, `osv-scanner`, `gitleaks`, typecheck, ESLint, engine Vitest suite (`>=90%` coverage), Astro build, Playwright E2E across **Chromium and Firefox**, and Python `pytest` on every PR and push to `main`.
+- **Real `kube-scheduler` Validation (`k8s-validation.yml`):** Spins up an ephemeral single-node `kind` cluster (`v0.33.0`) on engine/script changes and compares `@kubepack/engine` `packPodsIntoNodes()` against actual `kube-scheduler` pod placement for CPU-bound, Memory-bound, and oversized Unschedulable scenarios.
+- **Daily Smoke Monitor (`prod-smoke.yml`):** Verifies HTTPS `301` redirect, all critical routes (`/`, `/catalog/`, `/aws/m7g-xlarge/`, `/formulas/`, `/privacy/`, `/robots.txt`, `/sitemap-index.xml`, `/favicon.svg`, `/favicon.ico`, `/404`), strict CSP/HSTS headers, zero analytics beacon, live `catalog.json`, and async Playwright simulation against `https://kubepack.abhiram.top`.
+- **Weekly Pricing Refresh (`update-pricing.yml`):** Runs every Monday (`0 6 * * 1` UTC) to refresh AWS/Azure/GCP catalog pricing via PR; anomaly guardrails fail closed without modifying `catalog.json` if rates swing unexpectedly.
+- **Cloudflare Pages Rollback Runbook:** Production deploys automatically from `main` via Cloudflare Pages (`kubepack`). To roll back instantly at `$0` cost, open Cloudflare Dashboard → **Workers & Pages → `kubepack` → Deployments**, open the `...` menu on any prior successful Production deployment, and select **Rollback to this deployment**.
+
+## Maintenance Mode Policy
+
+KubePack has transitioned into **Maintenance Mode** starting with `v0.1.1`. The feature set is frozen to keep the tool reliable, free (`$0` hosting), and low-maintenance:
+- **Accepted:** Bug fixes, scheduling/cost calculation corrections, accessibility or security patches (including Dependabot / OSV / Gitleaks findings), and VM catalog / pricing updates.
+- **Not planned:** New cloud providers, backend services, accounts/telemetry, or UI redesigns.
 
 ## Contributing & Security
 

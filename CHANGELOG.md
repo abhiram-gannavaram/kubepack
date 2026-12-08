@@ -2,6 +2,18 @@
 
 All notable changes to **KubePack** are documented in this file.
 
+## [0.1.1] - 2026-12-08
+
+### Fixed
+- **Pricing Ranking & Unavailable Cost Formatting ([PR #9](https://github.com/abhiram-gannavaram/kubepack/pull/9)):** Excluded unpriced VMs (`priceStatus === 'unavailable'` or non-positive/non-finite hourly rate) from `#1` cheapest ranking and suppressed misleading `%` savings comparisons; normalized `N/A` / `Unpriced` formatting consistently across the Workbench, Instance Comparison table, Hidden Cost breakdown, Markdown PR reports, Karpenter `NodePool` comments, `/catalog`, and `/[cloud]/[instance]` pages.
+- **WCAG 2.1 AA Color Contrast ([PR #9](https://github.com/abhiram-gannavaram/kubepack/pull/9)):** Updated primary badges, action buttons, and links (`bg-sky-700`, `text-sky-700`, `text-emerald-800`, `text-amber-800`) to meet WCAG 2.1 AA contrast ratios in light and dark themes.
+- **Favicons & Headers Cleanup ([PR #10](https://github.com/abhiram-gannavaram/kubepack/pull/10)):** Added `favicon.svg` and `favicon.ico` (eliminating console 404 errors in production) and removed deprecated `interest-cohort=()` from `Permissions-Policy`.
+
+### Added
+- **Pricing Freshness Indicator ([PR #10](https://github.com/abhiram-gannavaram/kubepack/pull/10)):** Added `STALE (>30d)` warning badge in the Workbench Price Provenance bar when catalog pricing metadata exceeds 30 days.
+- **Cross-Browser & Scheduler Validation ([PR #10](https://github.com/abhiram-gannavaram/kubepack/pull/10)):** Enabled Firefox alongside Chromium in GitHub Actions Playwright CI, added ephemeral single-node Kubernetes `kind` `kube-scheduler` validation (`.github/workflows/k8s-validation.yml`), and added deterministic daily live production smoke monitoring (`.github/workflows/prod-smoke.yml`).
+- **Documentation & Exporter Validation ([PR #8](https://github.com/abhiram-gannavaram/kubepack/pull/8), [PR #9](https://github.com/abhiram-gannavaram/kubepack/pull/9)):** Added live production screenshots, explicit simulation/IaC limitations disclosures, and OpenTofu (`tofu`) support in `scripts/validate-exporters.mjs`.
+
 ## [0.1.0] - 2026-12-08 (Public Beta)
 
 ### Added
