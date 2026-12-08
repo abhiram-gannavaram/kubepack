@@ -35,9 +35,9 @@ jobs:
           GCP_BILLING_API_KEY: ${{ secrets.GCP_BILLING_API_KEY }}
         run: python data-pipeline/fetch_pricing.py
 
-      # Note: PRs created by GITHUB_TOKEN intentionally do NOT trigger pull_request CI workflows
-      # (GitHub security restriction). A maintainer must close & reopen the PR or push a commit
-      # to trigger required CI checks before merging.
+      # Official GitHub Actions recursion guard: PRs opened using GITHUB_TOKEN place resulting
+      # `pull_request` CI workflows into an approval-required state rather than auto-running.
+      # A maintainer with write access must click "Approve workflows to run" on the PR before merging.
       - name: Open PR if pricing catalog changed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

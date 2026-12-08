@@ -1,6 +1,6 @@
 {
   "name": "@kubepack/engine",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Deterministic Kubernetes bin-packing, cloud allocatable capacity, ENI/IP ceiling, QoS diagnostics, and hidden cloud cost engine.",
   "license": "Apache-2.0",
   "type": "module",
